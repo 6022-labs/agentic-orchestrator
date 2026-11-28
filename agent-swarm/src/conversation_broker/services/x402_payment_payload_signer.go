@@ -120,6 +120,15 @@ func (signer *X402PaymentPayloadSigner) isSupported(option *models.X402PaymentOp
 	return false
 }
 
+// validBefore caps the lifetime at the seller's maxTimeoutSeconds, past which it may refuse; 0 sets no cap.
+func (signer *X402PaymentPayloadSigner) validBefore(option *models.X402PaymentOption, now int64) string {
+	lifetime := int64(signer.x402PaymentSettings.SignatureLifetimeSeconds)
+	if option.MaxTimeoutSeconds > 0 && int64(option.MaxTimeoutSeconds) < lifetime {
+		lifetime = int64(option.MaxTimeoutSeconds)
+	}
+	return strconv.FormatInt(now+lifetime, 10)
+}
+
 func (signer *X402PaymentPayloadSigner) parseCaip2(network string) (int64, error) {
 	chainIdPart, found := strings.CutPrefix(network, models.X402NetworkEvmPrefix)
 	if !found {
@@ -149,7 +158,7 @@ func (signer *X402PaymentPayloadSigner) signEip3009(
 		To:          option.PayTo,
 		Value:       amount,
 		ValidAfter:  strconv.FormatInt(now-int64(signer.x402PaymentSettings.ClockDriftToleranceSeconds), 10),
-		ValidBefore: strconv.FormatInt(now+int64(signer.x402PaymentSettings.SignatureLifetimeSeconds), 10),
+		ValidBefore: signer.validBefore(option, now),
 		Nonce:       "0x" + hex.EncodeToString(nonce),
 	}
 
@@ -211,7 +220,7 @@ func (signer *X402PaymentPayloadSigner) signPermit2(
 		From:      signer.payerAddress(privateKey),
 		Spender:   models.X402Permit2Spender,
 		Nonce:     new(big.Int).SetBytes(nonce).String(),
-		Deadline:  strconv.FormatInt(now+int64(signer.x402PaymentSettings.SignatureLifetimeSeconds), 10),
+		Deadline:  signer.validBefore(option, now),
 		Witness: models.X402Permit2Witness{
 			To:         option.PayTo,
 			ValidAfter: strconv.FormatInt(now-int64(signer.x402PaymentSettings.ClockDriftToleranceSeconds), 10),
