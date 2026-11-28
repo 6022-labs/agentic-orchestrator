@@ -278,4 +278,106 @@ func TestWhenSigningX402PaymentPayload(t *testing.T) {
 			assert.Equal(t, suite.walletAddress, recoverPayloadSigner(t, digest, payload.Payload.Signature))
 		})
 	})
+
+	t.Run(
+		"Given an eip3009 accepts entry whose maxTimeoutSeconds is shorter than the signature lifetime",
+		func(t *testing.T) {
+			t.Parallel()
+
+			option := eip3009Option()
+			option.MaxTimeoutSeconds = 60
+			paymentChallenge := &models.X402PaymentChallenge{
+				X402Version: models.X402Version,
+				Accepts:     []models.X402PaymentOption{option},
+			}
+
+			t.Run("Should expire the authorization at maxTimeoutSeconds", func(t *testing.T) {
+				t.Parallel()
+
+				suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+
+				payload, err := suite.sut.Sign(paymentChallenge, "0")
+
+				require.NoError(t, err)
+				validBefore, parseErr := strconv.ParseInt(payload.Payload.Authorization.ValidBefore, 10, 64)
+				require.NoError(t, parseErr)
+				assert.InDelta(t, time.Now().Unix()+60, validBefore, 2)
+			})
+		},
+	)
+
+	t.Run(
+		"Given a permit2 accepts entry whose maxTimeoutSeconds is shorter than the signature lifetime",
+		func(t *testing.T) {
+			t.Parallel()
+
+			option := permit2Option()
+			option.MaxTimeoutSeconds = 60
+			paymentChallenge := &models.X402PaymentChallenge{
+				X402Version: models.X402Version,
+				Accepts:     []models.X402PaymentOption{option},
+			}
+
+			t.Run("Should set the permit deadline at maxTimeoutSeconds", func(t *testing.T) {
+				t.Parallel()
+
+				suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+
+				payload, err := suite.sut.Sign(paymentChallenge, "0")
+
+				require.NoError(t, err)
+				deadline, parseErr := strconv.ParseInt(payload.Payload.Permit2Authorization.Deadline, 10, 64)
+				require.NoError(t, parseErr)
+				assert.InDelta(t, time.Now().Unix()+60, deadline, 2)
+			})
+		},
+	)
+
+	t.Run("Given an accepts entry whose maxTimeoutSeconds is longer than the signature lifetime", func(t *testing.T) {
+		t.Parallel()
+
+		option := eip3009Option()
+		option.MaxTimeoutSeconds = 3600
+		paymentChallenge := &models.X402PaymentChallenge{
+			X402Version: models.X402Version,
+			Accepts:     []models.X402PaymentOption{option},
+		}
+
+		t.Run("Should keep the configured lifetime", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+
+			payload, err := suite.sut.Sign(paymentChallenge, "0")
+
+			require.NoError(t, err)
+			validBefore, parseErr := strconv.ParseInt(payload.Payload.Authorization.ValidBefore, 10, 64)
+			require.NoError(t, parseErr)
+			assert.InDelta(t, time.Now().Unix()+300, validBefore, 2)
+		})
+	})
+
+	t.Run("Given an accepts entry with no maxTimeoutSeconds", func(t *testing.T) {
+		t.Parallel()
+
+		option := eip3009Option()
+		option.MaxTimeoutSeconds = 0
+		paymentChallenge := &models.X402PaymentChallenge{
+			X402Version: models.X402Version,
+			Accepts:     []models.X402PaymentOption{option},
+		}
+
+		t.Run("Should keep the configured lifetime", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+
+			payload, err := suite.sut.Sign(paymentChallenge, "0")
+
+			require.NoError(t, err)
+			validBefore, parseErr := strconv.ParseInt(payload.Payload.Authorization.ValidBefore, 10, 64)
+			require.NoError(t, parseErr)
+			assert.InDelta(t, time.Now().Unix()+300, validBefore, 2)
+		})
+	})
 }
