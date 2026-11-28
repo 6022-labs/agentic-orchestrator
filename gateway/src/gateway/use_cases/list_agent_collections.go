@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 
+	"github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/responses"
 )
@@ -24,7 +25,7 @@ func NewListAgentCollections(agentRegistryRequester interfaces.AgentRegistryRequ
 func (s *ListAgentCollections) List(ctx context.Context) ([]*responses.AgentCollectionResponse, error) {
 	agentCollections, err := s.agentRegistryRequester.ListAgentCollections(ctx)
 	if err != nil {
-		return nil, err
+		return nil, errors.NewUnavailableError("agent_registry_unavailable", "agent registry is unavailable", err)
 	}
 	return agentCollections, nil
 }

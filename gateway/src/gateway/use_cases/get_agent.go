@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 
+	"github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/requests"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/responses"
@@ -28,8 +29,16 @@ func (s *GetAgent) Get(
 		return nil, err
 	}
 
-	return s.agentRegistryRequester.GetAgent(ctx,
+	agent, err := s.agentRegistryRequester.GetAgent(ctx,
 		request.AgentCollectionAddress,
 		request.AgentCollectionTokenId,
 	)
+	if err != nil {
+		return nil, errors.NewUnavailableError("agent_registry_unavailable", "agent registry is unavailable", err)
+	}
+	if agent == nil {
+		return nil, errors.NewNotFoundError("agent_not_found", "agent not found")
+	}
+
+	return agent, nil
 }

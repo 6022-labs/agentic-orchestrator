@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	cb_errors "github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/responses"
 	"github.com/6022-labs/agentic-orchestrator/gateway/tests/gateway_mocks/services_mocks/interfaces_mocks"
@@ -39,14 +40,14 @@ func WhenListingAgentCollectionsBeforeEach(t *testing.T) *WhenListingAgentCollec
 func TestWhenListingAgentCollections(t *testing.T) {
 	t.Parallel()
 
-	t.Run("Given error happens while fetching collections from the database", func(t *testing.T) {
+	t.Run("Given error happens while fetching collections from the registry", func(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenListingAgentCollectionsTestingSuite) {
 			suite.agentRegistryRequesterMock.EXPECT().ListAgentCollections(gomock.Any()).Return(nil, assert.AnError)
 		}
 
-		t.Run("Should return an error", func(t *testing.T) {
+		t.Run("Should return an agent_registry_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			basics := WhenListingAgentCollectionsBeforeEach(t)
@@ -54,8 +55,10 @@ func TestWhenListingAgentCollections(t *testing.T) {
 
 			_, err := basics.sut.List(context.Background())
 
-			assert.NotNil(t, err)
-			assert.Equal(t, assert.AnError, err)
+			var unavailableErr *cb_errors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+			assert.Equal(t, "agent_registry_unavailable", unavailableErr.Code)
+			assert.Equal(t, assert.AnError, unavailableErr.Cause)
 		})
 	})
 

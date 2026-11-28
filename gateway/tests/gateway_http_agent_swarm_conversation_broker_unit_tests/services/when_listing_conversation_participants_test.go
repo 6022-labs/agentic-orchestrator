@@ -119,7 +119,7 @@ func TestWhenListingConversationParticipants(t *testing.T) {
 				Times(1)
 		}
 
-		t.Run("Should return an error", func(t *testing.T) {
+		t.Run("Should return a conversation_broker_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenListingConversationParticipantsBeforeEach(t)
@@ -128,7 +128,10 @@ func TestWhenListingConversationParticipants(t *testing.T) {
 
 			result, err := suite.sut.ListConversationParticipants(context.Background(), conversationId)
 
-			assert.Error(t, err)
+			var unavailableErr *errors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "conversation_broker_unavailable", unavailableErr.Code)
+			}
 			assert.Nil(t, result)
 		})
 	})
@@ -143,7 +146,7 @@ func TestWhenListingConversationParticipants(t *testing.T) {
 				Times(1)
 		}
 
-		t.Run("Should return the transport error", func(t *testing.T) {
+		t.Run("Should return a conversation_broker_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenListingConversationParticipantsBeforeEach(t)
@@ -152,7 +155,10 @@ func TestWhenListingConversationParticipants(t *testing.T) {
 
 			result, err := suite.sut.ListConversationParticipants(context.Background(), conversationId)
 
-			assert.Error(t, err)
+			var unavailableErr *errors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "conversation_broker_unavailable", unavailableErr.Code)
+			}
 			assert.Nil(t, result)
 		})
 	})

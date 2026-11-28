@@ -61,7 +61,7 @@ func TestWhenGettingAgent(t *testing.T) {
 				Return(nil, assert.AnError)
 		}
 
-		t.Run("Should return an error", func(t *testing.T) {
+		t.Run("Should return an agent_registry_unavailable error", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenGettingAgentBeforeEach(t)
 			initSuite(suite)
@@ -70,7 +70,10 @@ func TestWhenGettingAgent(t *testing.T) {
 			resp, err := suite.sut.Get(context.Background(), req)
 
 			assert.Nil(t, resp)
-			assert.Equal(t, assert.AnError, err)
+			var unavailableErr *cb_errors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+			assert.Equal(t, "agent_registry_unavailable", unavailableErr.Code)
+			assert.Equal(t, assert.AnError, unavailableErr.Cause)
 		})
 	})
 
@@ -83,7 +86,7 @@ func TestWhenGettingAgent(t *testing.T) {
 				Return(nil, nil)
 		}
 
-		t.Run("Should return nil response and nil error", func(t *testing.T) {
+		t.Run("Should return an agent_not_found error", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenGettingAgentBeforeEach(t)
 			initSuite(suite)
@@ -92,7 +95,9 @@ func TestWhenGettingAgent(t *testing.T) {
 			resp, err := suite.sut.Get(context.Background(), req)
 
 			assert.Nil(t, resp)
-			assert.Nil(t, err)
+			var notFoundErr *cb_errors.NotFoundError
+			assert.ErrorAs(t, err, &notFoundErr)
+			assert.Equal(t, "agent_not_found", notFoundErr.Code)
 		})
 	})
 

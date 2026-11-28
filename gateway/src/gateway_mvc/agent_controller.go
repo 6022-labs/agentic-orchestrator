@@ -71,7 +71,7 @@ func (controller *AgentController) InitUnauthenticatedRoutes(app fiber.Router) {
 // @Failure      400 {object} errors.ValidationError
 // @Failure      400 {object} errors.BadRequestError "invalid_params"
 // @Failure      404 {object} errors.NotFoundError "agent_not_found"
-// @Failure      500 {object} errors.InternalError
+// @Failure      502 {object} errors.UnavailableError "agent_registry_unavailable"
 // @Router       /agent/{agentCollectionAddress}/{agentCollectionTokenId} [get]
 func (controller *AgentController) GetAgent(c fiber.Ctx) error {
 	request := new(requests.AgentByCollectionTokenIdRequest)
@@ -82,9 +82,6 @@ func (controller *AgentController) GetAgent(c fiber.Ctx) error {
 	response, err := controller.getAgent.Get(c.Context(), request)
 	if err != nil {
 		return controller.errorWriter.Write(c, err)
-	}
-	if response == nil {
-		return controller.errorWriter.Write(c, apperrors.NewNotFoundError("agent_not_found", "agent not found"))
 	}
 
 	return c.JSON(response)
@@ -102,7 +99,7 @@ func (controller *AgentController) GetAgent(c fiber.Ctx) error {
 // @Param        isMinted query bool false "Filter on mint state (true = minted only, false = proposals only)"
 // @Success      200 {object} responses.ListAgentsResponse
 // @Failure      400 {object} errors.BadRequestError "invalid_query"
-// @Failure      500 {object} errors.InternalError
+// @Failure      502 {object} errors.UnavailableError "agent_registry_unavailable"
 // @Router       /agents [get]
 func (controller *AgentController) ListAgents(c fiber.Ctx) error {
 	request := new(requests.ListAgentsRequest)

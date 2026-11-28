@@ -5,6 +5,7 @@ import (
 
 	"testing"
 
+	cb_errors "github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/requests"
@@ -51,7 +52,7 @@ func TestWhenListingAgents(t *testing.T) {
 			return &requests.ListAgentsRequest{}
 		}
 
-		t.Run("Should return an error", func(t *testing.T) {
+		t.Run("Should return an agent_registry_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenListingAgentsBeforeEach(t)
@@ -59,7 +60,10 @@ func TestWhenListingAgents(t *testing.T) {
 
 			_, err := suite.sut.List(context.Background(), req)
 
-			assert.Equal(t, assert.AnError, err)
+			var unavailableErr *cb_errors.UnavailableError
+			assert.ErrorAs(t, err, &unavailableErr)
+			assert.Equal(t, "agent_registry_unavailable", unavailableErr.Code)
+			assert.Equal(t, assert.AnError, unavailableErr.Cause)
 		})
 	})
 
