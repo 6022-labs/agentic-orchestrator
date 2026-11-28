@@ -19,26 +19,9 @@ func GetAllListAgentSortBy() ListAgentSortByList {
 	}
 }
 
-func (s *ListAgentSortBy) ToDatabaseField() *string {
-	value := "created_at"
-	if s == nil {
-		return &value
-	}
-
-	switch *s {
-	case ListAgentSortByName:
-		value = "name"
-	case ListAgentSortByOwner:
-		value = "owner"
-	case ListAgentSortByCreatedAt:
-		value = "created_at"
-	case ListAgentSortByCollectionAddress:
-		value = "collection_address"
-	default:
-		value = "created_at"
-	}
-
-	return &value
+// String is the registry's own sortBy value: it maps that to a column itself.
+func (s ListAgentSortBy) String() string {
+	return string(s)
 }
 
 func (l ListAgentSortByList) Contains(sortBy ListAgentSortBy) bool {
