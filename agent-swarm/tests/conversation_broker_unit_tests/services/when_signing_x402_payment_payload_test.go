@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"math/big"
 	"strconv"
 	"strings"
@@ -180,6 +181,58 @@ func TestWhenSigningX402PaymentPayload(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a checksummed accepts entry with extra keys the signer does not read", func(t *testing.T) {
+		t.Parallel()
+
+		// Built per Should: Sign sanitizes the challenge's accepts in place, so a shared one would race.
+		initSuite := func() (*models.X402PaymentChallenge, models.X402PaymentOption) {
+			option := permit2Option()
+			option.PayTo = "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01"
+			option.Extra["seller"] = map[string]any{"tier": "gold"}
+			offered := option
+			offered.Extra = map[string]any{}
+			for key, value := range option.Extra {
+				offered.Extra[key] = value
+			}
+			return &models.X402PaymentChallenge{
+				X402Version: models.X402Version,
+				Resource:    &models.X402ResourceInfo{Url: "https://agent.example/responses"},
+				Accepts:     []models.X402PaymentOption{option},
+			}, offered
+		}
+
+		t.Run("Should echo the entry verbatim as accepted and carry the resource", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+			paymentChallenge, offered := initSuite()
+
+			payload, err := suite.sut.Sign(paymentChallenge, "0")
+
+			require.NoError(t, err)
+			assert.Equal(t, &offered, payload.Accepted)
+			assert.Equal(t, &models.X402ResourceInfo{Url: "https://agent.example/responses"}, payload.Resource)
+		})
+
+		t.Run("Should encode no top-level scheme or network", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSigningX402PaymentPayloadBeforeEach(t)
+			paymentChallenge, _ := initSuite()
+
+			payload, err := suite.sut.Sign(paymentChallenge, "0")
+			require.NoError(t, err)
+			encoded, err := json.Marshal(payload)
+			require.NoError(t, err)
+
+			var fields map[string]any
+			require.NoError(t, json.Unmarshal(encoded, &fields))
+			assert.NotContains(t, fields, "scheme")
+			assert.NotContains(t, fields, "network")
+			assert.Contains(t, fields, "accepted")
+		})
+	})
+
 	t.Run("Given an eip3009 accepts entry", func(t *testing.T) {
 		t.Parallel()
 
@@ -197,8 +250,8 @@ func TestWhenSigningX402PaymentPayload(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, models.X402Version, payload.X402Version)
-			assert.Equal(t, models.X402SchemeExact, payload.Scheme)
-			assert.Equal(t, signerTestNetwork, payload.Network)
+			offered := eip3009Option()
+			assert.Equal(t, &offered, payload.Accepted)
 			assert.Nil(t, payload.Payload.Permit2Authorization)
 
 			authorization := payload.Payload.Authorization

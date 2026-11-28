@@ -372,7 +372,7 @@ func TestWhenRequestingRemoteAgentCompletions(t *testing.T) {
 			}
 			paymentPayload := &models.X402PaymentPayload{
 				X402Version: models.X402Version,
-				Scheme:      models.X402SchemeExact,
+				Accepted:    &models.X402PaymentOption{Scheme: models.X402SchemeExact, Network: "eip155:80002"},
 			}
 			expectedSignatureHeader := encodeForTest(t, paymentPayload)
 
@@ -424,7 +424,7 @@ func TestWhenRequestingRemoteAgentCompletions(t *testing.T) {
 			challenge := &models.X402PaymentChallenge{X402Version: models.X402Version}
 			paymentPayload := &models.X402PaymentPayload{
 				X402Version: models.X402Version,
-				Scheme:      models.X402SchemeExact,
+				Accepted:    &models.X402PaymentOption{Scheme: models.X402SchemeExact, Network: "eip155:80002"},
 			}
 			expectedSignatureHeader := encodeForTest(t, paymentPayload)
 
@@ -475,7 +475,7 @@ func TestWhenRequestingRemoteAgentCompletions(t *testing.T) {
 			}
 			paymentPayload := &models.X402PaymentPayload{
 				X402Version: models.X402Version,
-				Scheme:      models.X402SchemeExact,
+				Accepted:    &models.X402PaymentOption{Scheme: models.X402SchemeExact, Network: "eip155:80002"},
 			}
 			expectedSignatureHeader := encodeForTest(t, paymentPayload)
 
