@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,8 @@ func (signer *X402PaymentPayloadSigner) Sign(
 		)
 	}
 
+	// Sellers deep-compare accepted against their offer, so it echoes the entry before sanitizing.
+	offered := slices.Clone(paymentChallenge.Accepts)
 	if err := signer.validateAndSanitizeChallenge(paymentChallenge); err != nil {
 		return nil, err
 	}
@@ -85,8 +88,8 @@ func (signer *X402PaymentPayloadSigner) Sign(
 
 		return &models.X402PaymentPayload{
 			X402Version: models.X402Version,
-			Scheme:      models.X402SchemeExact,
-			Network:     option.Network,
+			Resource:    paymentChallenge.Resource,
+			Accepted:    &offered[index],
 			Payload:     *evmPayload,
 		}, nil
 	}

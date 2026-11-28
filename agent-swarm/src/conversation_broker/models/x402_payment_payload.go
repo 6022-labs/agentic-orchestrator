@@ -46,10 +46,10 @@ type X402ExactEvmPayload struct {
 	Permit2Authorization *X402Permit2Authorization `json:"permit2Authorization,omitempty"`
 }
 
-// X402PaymentPayload is the PAYMENT-SIGNATURE header content before base64 encoding.
+// X402PaymentPayload is the PAYMENT-SIGNATURE header content before base64 encoding; Accepted echoes the chosen entry.
 type X402PaymentPayload struct {
 	X402Version int                 `json:"x402Version"`
-	Scheme      string              `json:"scheme"`
-	Network     string              `json:"network"`
+	Resource    *X402ResourceInfo   `json:"resource,omitempty"`
+	Accepted    *X402PaymentOption  `json:"accepted"`
 	Payload     X402ExactEvmPayload `json:"payload"`
 }

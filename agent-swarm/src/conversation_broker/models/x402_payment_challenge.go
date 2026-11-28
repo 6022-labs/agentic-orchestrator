@@ -19,9 +19,16 @@ type X402PaymentOption struct {
 	Extra             map[string]any `json:"extra,omitempty"`
 }
 
+type X402ResourceInfo struct {
+	Url         string `json:"url"`
+	Description string `json:"description,omitempty"`
+	MimeType    string `json:"mimeType,omitempty"`
+}
+
 // X402PaymentChallenge is the decoded PAYMENT-REQUIRED header of an x402 v2 402 response.
 type X402PaymentChallenge struct {
 	X402Version int                 `json:"x402Version"`
+	Resource    *X402ResourceInfo   `json:"resource,omitempty"`
 	Accepts     []X402PaymentOption `json:"accepts"`
 	Error       string              `json:"error,omitempty"`
 }
