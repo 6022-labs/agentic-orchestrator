@@ -307,10 +307,10 @@ paths:
             items:
               $ref: '#/definitions/responses.AgentCollectionResponse'
             type: array
-        "500":
-          description: Internal Server Error
+        "502":
+          description: agent_registry_unavailable
           schema:
-            $ref: '#/definitions/errors.InternalError'
+            $ref: '#/definitions/errors.UnavailableError'
       summary: List agent collections
       tags:
       - agent-collections
@@ -343,10 +343,10 @@ paths:
           description: agent_not_found
           schema:
             $ref: '#/definitions/errors.NotFoundError'
-        "500":
-          description: Internal Server Error
+        "502":
+          description: agent_registry_unavailable
           schema:
-            $ref: '#/definitions/errors.InternalError'
+            $ref: '#/definitions/errors.UnavailableError'
       summary: Get agent information
       tags:
       - agent
@@ -580,10 +580,10 @@ paths:
           description: invalid_query
           schema:
             $ref: '#/definitions/errors.BadRequestError'
-        "500":
-          description: Internal Server Error
+        "502":
+          description: agent_registry_unavailable
           schema:
-            $ref: '#/definitions/errors.InternalError'
+            $ref: '#/definitions/errors.UnavailableError'
       summary: List agents
       tags:
       - agent
@@ -758,6 +758,10 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/errors.InternalError'
+        "502":
+          description: conversation_broker_unavailable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
       security:
       - BearerAuth: []
       summary: List conversations

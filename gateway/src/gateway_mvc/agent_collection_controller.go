@@ -45,7 +45,7 @@ func (controller *AgentCollectionController) InitUnauthenticatedRoutes(app fiber
 // @Tags         agent-collections
 // @Produce      json
 // @Success      200 {array} responses.AgentCollectionResponse
-// @Failure      500 {object} errors.InternalError
+// @Failure      502 {object} errors.UnavailableError "agent_registry_unavailable"
 // @Router       /agent-collections [get]
 func (controller *AgentCollectionController) ListAgentCollections(c fiber.Ctx) error {
 	controller.logger.Info("List agent collections request received")

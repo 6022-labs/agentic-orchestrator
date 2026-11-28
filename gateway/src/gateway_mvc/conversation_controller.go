@@ -68,6 +68,7 @@ func (controller *ConversationController) InitUnauthenticatedRoutes(app fiber.Ro
 // @Param        elementsPerPage query int false "Elements per page"
 // @Success      200 {object} responses.ListBrokerConversationsResponse
 // @Failure      500 {object} errors.InternalError
+// @Failure      502 {object} errors.UnavailableError "conversation_broker_unavailable"
 // @Security     BearerAuth
 // @Router       /conversations [get]
 func (controller *ConversationController) List(c fiber.Ctx) error {

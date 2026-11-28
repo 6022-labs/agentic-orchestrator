@@ -5,6 +5,7 @@ import (
 
 	"github.com/samber/lo"
 
+	"github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/requests"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/responses"
@@ -36,7 +37,7 @@ func (s *ListAgents) List(
 		IsMinted:        request.IsMinted,
 	})
 	if err != nil {
-		return nil, err
+		return nil, errors.NewUnavailableError("agent_registry_unavailable", "agent registry is unavailable", err)
 	}
 
 	return &responses.ListAgentsResponse{

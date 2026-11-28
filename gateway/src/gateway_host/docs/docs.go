@@ -35,10 +35,10 @@ const docTemplate = `{
                             }
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "502": {
+                        "description": "agent_registry_unavailable",
                         "schema": {
-                            "$ref": "#/definitions/errors.InternalError"
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -89,10 +89,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/errors.NotFoundError"
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "502": {
+                        "description": "agent_registry_unavailable",
                         "schema": {
-                            "$ref": "#/definitions/errors.InternalError"
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -449,10 +449,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/errors.BadRequestError"
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "502": {
+                        "description": "agent_registry_unavailable",
                         "schema": {
-                            "$ref": "#/definitions/errors.InternalError"
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }
@@ -715,6 +715,12 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/errors.InternalError"
+                        }
+                    },
+                    "502": {
+                        "description": "conversation_broker_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/errors.UnavailableError"
                         }
                     }
                 }

@@ -479,15 +479,15 @@
                         },
                         "description": "OK"
                     },
-                    "500": {
+                    "502": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/errors.InternalError"
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
                                 }
                             }
                         },
-                        "description": "Internal Server Error"
+                        "description": "agent_registry_unavailable"
                     }
                 },
                 "summary": "List agent collections",
@@ -557,15 +557,15 @@
                         },
                         "description": "agent_not_found"
                     },
-                    "500": {
+                    "502": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/errors.InternalError"
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
                                 }
                             }
                         },
-                        "description": "Internal Server Error"
+                        "description": "agent_registry_unavailable"
                     }
                 },
                 "summary": "Get agent information",
@@ -1068,15 +1068,15 @@
                         },
                         "description": "invalid_query"
                     },
-                    "500": {
+                    "502": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/errors.InternalError"
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
                                 }
                             }
                         },
-                        "description": "Internal Server Error"
+                        "description": "agent_registry_unavailable"
                     }
                 },
                 "summary": "List agents",
@@ -1427,6 +1427,16 @@
                             }
                         },
                         "description": "Internal Server Error"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "conversation_broker_unavailable"
                     }
                 },
                 "security": [

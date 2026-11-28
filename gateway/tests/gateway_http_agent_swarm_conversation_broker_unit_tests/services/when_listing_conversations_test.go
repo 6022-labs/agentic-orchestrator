@@ -3,11 +3,12 @@ package services_test
 import (
 	"context"
 
-	"errors"
+	stderrors "errors"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/gateway/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway_http_agent_swarm_conversation_broker/clients"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway_http_agent_swarm_conversation_broker/services"
 	clients_mocks "github.com/6022-labs/agentic-orchestrator/gateway/tests/gateway_http_agent_swarm_conversation_broker_mocks/clients_mocks"
@@ -100,7 +101,7 @@ func TestWhenListingConversations(t *testing.T) {
 				Times(1)
 		}
 
-		t.Run("Should return an error", func(t *testing.T) {
+		t.Run("Should return a conversation_broker_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenListingConversationsBeforeEach(t)
@@ -108,7 +109,10 @@ func TestWhenListingConversations(t *testing.T) {
 
 			result, err := suite.sut.ListConversations(context.Background(), nil, nil)
 
-			assert.Error(t, err)
+			var unavailableErr *errors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "conversation_broker_unavailable", unavailableErr.Code)
+			}
 			assert.Nil(t, result)
 		})
 	})
@@ -119,11 +123,11 @@ func TestWhenListingConversations(t *testing.T) {
 		initSuite := func(suite *WhenListingConversationsTestingSuite) {
 			suite.mockClient.EXPECT().
 				GetConversationsWithResponse(gomock.Any(), gomock.Any()).
-				Return(nil, errors.New("broker down")).
+				Return(nil, stderrors.New("broker down")).
 				Times(1)
 		}
 
-		t.Run("Should return the transport error", func(t *testing.T) {
+		t.Run("Should return a conversation_broker_unavailable error", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenListingConversationsBeforeEach(t)
@@ -131,7 +135,10 @@ func TestWhenListingConversations(t *testing.T) {
 
 			result, err := suite.sut.ListConversations(context.Background(), nil, nil)
 
-			assert.Error(t, err)
+			var unavailableErr *errors.UnavailableError
+			if assert.ErrorAs(t, err, &unavailableErr) {
+				assert.Equal(t, "conversation_broker_unavailable", unavailableErr.Code)
+			}
 			assert.Nil(t, result)
 		})
 	})
