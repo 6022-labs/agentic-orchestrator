@@ -16,7 +16,7 @@ Daemon → resolve ENS url record (AgentEnsRegistry) → /.well-known/6022 → a
       → broker persists the message
 ```
 
-The processor is stateless regarding message persistence: it invokes the remote agent node, callbacks, and optionally concludes. The bridge owns the write path. Node discovery (ENS `url` text record → 6022 card → dialect endpoint) is cached per ENS domain (`remote_agent_resolution.cache_ttl_seconds`, default 300s). The registry's agent projection — roles and addresses — is cached separately (`registry_agent_resolution.cache_ttl_seconds`, default 120s) under both the collection and ENS lookup keys, so one fetch warms both paths. Nodes answering HTTP 402 (x402 payment required) are skipped for now — the orchestrator only talks to free agents.
+The processor is stateless regarding message persistence: it invokes the remote agent node, callbacks, and optionally concludes. The bridge owns the write path. Node discovery (ENS `url` text record → 6022 card → dialect endpoint) is cached per ENS domain (`remote_agent_resolution.cache_ttl_seconds`, default 300s). The registry's agent projection — roles and addresses — is cached separately (`registry_agent_resolution.cache_ttl_seconds`, default 120s) under both the collection and ENS lookup keys, so one fetch warms both paths. Calls to a node that answers HTTP 402 (x402 payment required) carry a zero-amount x402 v2 signature proving the broker's identity: signed fresh for every call, since each signature is single-use, from the node's cached challenge, or after a 402 from the new one, with one retry. The orchestrator has no wallet to pay with yet (planned), so for now an agent with no free price for it stays unreachable.
 
 **Why this pattern:**
 
