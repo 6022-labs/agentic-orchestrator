@@ -76,7 +76,8 @@ func (r *AgentRepository) Search(
 		sortBy = *params.SortBy
 	}
 
-	db = db.Order(sortBy + " " + sortDirection)
+	// id breaks ties so OFFSET pages neither repeat nor skip agents sharing the sort value.
+	db = db.Order(sortBy + " " + sortDirection).Order("id asc")
 
 	tx := db.Find(&agents)
 	if tx.Error != nil {

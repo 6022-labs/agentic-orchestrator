@@ -67,9 +67,10 @@ func TestWhenListingAgents(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenListingAgentsTestingSuite) []*responses.AgentResponse {
+			// Collection addresses in descending order, which any re-sort by address would flip.
 			agents := []*responses.AgentResponse{
-				model_builders.NewAgentBuilder().Build(),
-				model_builders.NewAgentBuilder().Build(),
+				model_builders.NewAgentBuilder().WithCollectionAddress("0xbbbb").Build(),
+				model_builders.NewAgentBuilder().WithCollectionAddress("0xaaaa").Build(),
 			}
 
 			suite.agentRegistryRequesterMock.
@@ -98,6 +99,19 @@ func TestWhenListingAgents(t *testing.T) {
 			assert.Nil(t, err)
 			assert.Len(t, resp.Agents, len(agents))
 			assert.Equal(t, uint(len(agents)), resp.TotalElements)
+		})
+
+		// The registry already sorted the page as asked; reordering it would undo sortBy.
+		t.Run("Should keep the registry's order", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListingAgentsBeforeEach(t)
+			agents := initSuite(suite)
+
+			resp, err := suite.sut.List(context.Background(), &requests.ListAgentsRequest{})
+
+			assert.Nil(t, err)
+			assert.Equal(t, agents, resp.Agents)
 		})
 	})
 
@@ -134,7 +148,7 @@ func TestWhenListingAgents(t *testing.T) {
 				EXPECT().
 				ListAgents(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, request *interfaces.ListRegistryAgentsRequest) (*responses.ListAgentsResponse, error) {
-					assert.Equal(t, lo.ToPtr("name"), request.SortBy)
+					assert.Equal(t, lo.ToPtr("collectionAddress"), request.SortBy)
 					assert.Equal(t, lo.ToPtr("desc"), request.SortDirection)
 					return &responses.ListAgentsResponse{}, nil
 				})
@@ -150,7 +164,7 @@ func TestWhenListingAgents(t *testing.T) {
 				PaginateRequest: requests.PaginateRequest{
 					SortDirection: lo.ToPtr(requests.SortDirectionDesc),
 				},
-				SortBy: lo.ToPtr(requests.ListAgentSortByName),
+				SortBy: lo.ToPtr(requests.ListAgentSortByCollectionAddress),
 			})
 
 			assert.Nil(t, err)

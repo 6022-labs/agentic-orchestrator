@@ -105,6 +105,38 @@ func TestWhenSearchingAgents(t *testing.T) {
 		})
 	})
 
+	t.Run("Given agents sharing the sort value", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should page through each agent exactly once", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSearchingAgentsBeforeEach(t)
+			defer WhenSearchingAgentsAfterEach(suite)
+
+			saved := map[string]bool{}
+			for i := 0; i < 6; i++ {
+				agent := model_builders.NewAgentBuilder().WithCollectionAddress("0x1234").Build()
+				suite.sut.Save(context.Background(), agent)
+				saved[agent.ID.String()] = true
+			}
+
+			seen := map[string]bool{}
+			for page := uint(1); page <= 3; page++ {
+				agents, err := suite.sut.Search(context.Background(), repositories.AgentSearchParamsWithPagination{
+					ElementsPerPage: lo.ToPtr(uint(2)),
+					Page:            lo.ToPtr(page),
+					SortBy:          lo.ToPtr("collection_address"),
+				})
+				assert.Nil(t, err)
+				for _, agent := range agents {
+					seen[agent.ID.String()] = true
+				}
+			}
+
+			assert.Equal(t, saved, seen)
+		})
+	})
+
 	t.Run("Given minted and proposal agents in the database", func(t *testing.T) {
 		t.Parallel()
 

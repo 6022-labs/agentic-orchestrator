@@ -3,7 +3,7 @@ package use_cases
 import (
 	"context"
 
-	"sort"
+	"github.com/samber/lo"
 
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/gateway/src/gateway/use_cases/requests"
@@ -30,7 +30,7 @@ func (s *ListAgents) List(
 
 	registryResponse, err := s.agentRegistryRequester.ListAgents(ctx, &interfaces.ListRegistryAgentsRequest{
 		Page:            request.Page,
-		SortBy:          request.SortBy.ToDatabaseField(),
+		SortBy:          lo.ToPtr(request.SortBy.String()),
 		SortDirection:   request.SortDirection.ToDatabaseDirection(),
 		ElementsPerPage: request.ElementsPerPage,
 		IsMinted:        request.IsMinted,
@@ -39,31 +39,12 @@ func (s *ListAgents) List(
 		return nil, err
 	}
 
-	agentsResponse := registryResponse.Agents
-
-	// Order by collection address ascending and then by collection token ID ascending
-	sort.Slice(agentsResponse, func(i, j int) bool {
-		if agentsResponse[i].CollectionAddress != agentsResponse[j].CollectionAddress {
-			return agentsResponse[i].CollectionAddress < agentsResponse[j].CollectionAddress
-		}
-
-		if agentsResponse[i].CollectionTokenId == nil {
-			return true
-		}
-
-		if agentsResponse[j].CollectionTokenId == nil {
-			return false
-		}
-
-		return *agentsResponse[i].CollectionTokenId < *agentsResponse[j].CollectionTokenId
-	})
-
 	return &responses.ListAgentsResponse{
 		PaginateResponse: responses.PaginateResponse{
 			Page:            registryResponse.Page,
 			ElementsPerPage: registryResponse.ElementsPerPage,
 			TotalElements:   registryResponse.TotalElements,
 		},
-		Agents: agentsResponse,
+		Agents: registryResponse.Agents,
 	}, nil
 }
