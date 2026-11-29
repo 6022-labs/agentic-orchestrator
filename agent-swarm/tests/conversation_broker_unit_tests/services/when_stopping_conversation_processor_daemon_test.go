@@ -33,6 +33,7 @@ type WhenStoppingConversationProcessorDaemonTestingSuite struct {
 
 func WhenStoppingConversationProcessorDaemonBeforeEach(
 	t *testing.T,
+	leaseDuration time.Duration,
 ) *WhenStoppingConversationProcessorDaemonTestingSuite {
 	mockController := gomock.NewController(t)
 
@@ -51,7 +52,7 @@ func WhenStoppingConversationProcessorDaemonBeforeEach(
 				ParticipantProcessingInterval: 20,
 				FacilitatorTickInterval:       30,
 				TickInterval:                  10 * time.Millisecond,
-				LeaseDuration:                 time.Minute,
+				LeaseDuration:                 leaseDuration,
 			},
 			mockConversationProcessor,
 			mockParticipantRepository,
@@ -75,7 +76,7 @@ func TestWhenStoppingConversationProcessorDaemon(t *testing.T) {
 		t.Run("Should return at once", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t)
+			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t, time.Minute)
 
 			assert.NotPanics(t, suite.sut.Stop)
 		})
@@ -87,7 +88,7 @@ func TestWhenStoppingConversationProcessorDaemon(t *testing.T) {
 		t.Run("Should release its participant before returning", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t)
+			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t, time.Minute)
 			participant := model_builders.NewAgentParticipantBuilder().Build()
 			conversation := model_builders.NewConversationBuilder().Build()
 			entered := make(chan struct{})
@@ -138,13 +139,76 @@ func TestWhenStoppingConversationProcessorDaemon(t *testing.T) {
 		})
 	})
 
+	t.Run("Given a conversation slow to return once cancelled", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should keep renewing the participant's lease until it returns", func(t *testing.T) {
+			t.Parallel()
+
+			const lease = 300 * time.Millisecond
+			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t, lease)
+			participant := model_builders.NewAgentParticipantBuilder().Build()
+			conversation := model_builders.NewConversationBuilder().Build()
+			entered := make(chan struct{})
+			renewals := &atomic.Int32{}
+
+			suite.mockBrokerMetrics.EXPECT().RecordDaemonTick(gomock.Any(), gomock.Any()).AnyTimes()
+			suite.mockParticipantRepository.EXPECT().
+				ClaimNextAgentToProcess(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(participant, nil).
+				Times(1)
+			suite.mockParticipantRepository.EXPECT().
+				ClaimNextAgentToProcess(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil, nil).
+				AnyTimes()
+			suite.mockParticipantRoleResolver.EXPECT().
+				Resolve(gomock.Any(), participant).
+				Return(lo.ToPtr(enums.ParticipantRoleClone), nil).
+				Times(1)
+			suite.mockConversationRepository.EXPECT().
+				ListProcessableForParticipant(gomock.Any(), participant, gomock.Any(), gomock.Any()).
+				Return([]*models.Conversation{conversation}, nil).
+				Times(1)
+			suite.mockParticipantRepository.EXPECT().
+				RenewLease(gomock.Any(), participant, lease).
+				DoAndReturn(func(context.Context, *models.Participant, time.Duration) (bool, error) {
+					renewals.Add(1)
+					return true, nil
+				}).
+				AnyTimes()
+			suite.mockConversationProcessor.EXPECT().
+				ProcessConversation(gomock.Any(), participant, conversation).
+				DoAndReturn(func(ctx context.Context, _ *models.Participant, _ *models.Conversation) error {
+					close(entered)
+					<-ctx.Done()
+					// Winds down past a renewal: Stop must not have stopped the lease meanwhile.
+					seen := renewals.Load()
+					// Two renewals, since one may have been in flight already; bounded, so a stopped lease fails, not hangs.
+					deadline := time.Now().Add(3 * lease)
+					for renewals.Load() < seen+2 && time.Now().Before(deadline) {
+						time.Sleep(time.Millisecond)
+					}
+					if renewals.Load() < seen+2 {
+						t.Error("the lease was not renewed while the work wound down")
+					}
+					return ctx.Err()
+				}).
+				Times(1)
+			suite.mockParticipantRepository.EXPECT().ReleaseLease(gomock.Any(), participant).Return(nil).Times(1)
+
+			suite.sut.Start(context.Background())
+			<-entered
+			suite.sut.Stop()
+		})
+	})
+
 	t.Run("Given a tick in flight", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should wait for it", func(t *testing.T) {
 			t.Parallel()
 
-			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t)
+			suite := WhenStoppingConversationProcessorDaemonBeforeEach(t, time.Minute)
 			entered := make(chan struct{})
 			finished := &atomic.Bool{}
 

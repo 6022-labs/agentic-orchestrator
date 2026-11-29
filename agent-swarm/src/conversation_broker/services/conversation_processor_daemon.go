@@ -170,9 +170,12 @@ func (d *ConversationProcessorDaemon) processConversationsForParticipant(
 
 	leaseWg := &sync.WaitGroup{}
 	defer leaseWg.Wait()
+	// The lease outlives Stop: it is renewed until the conversations below have returned, or another replica takes over.
+	leaseCtx, stopLease := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopLease()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	leaseWg.Go(func() { d.keepLease(ctx, cancel, participant, claimedAt) })
+	leaseWg.Go(func() { d.keepLease(leaseCtx, cancel, participant, claimedAt) })
 
 	role, err := d.participantRoleResolver.Resolve(ctx, participant)
 	if err != nil {
