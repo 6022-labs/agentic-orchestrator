@@ -58,7 +58,9 @@ A tier-service import found outside its owner package is a boundary leak — fix
 - **One `t.Run` per case**: no table-driven cases, loops or concatenated titles.
 - **`BeforeEach` only builds the suite** (sut and mocks): it never captures values (no `Do`/`DoAndReturn` writing into suite fields); a case that checks a call asserts it with its own gomock expectation.
 - **Valid Ethereum addresses are random**: build them with `common_tests.RandomEthAddress()`; only invalid addresses stay literal.
-- Unit tests in `tests/<package>_unit_tests/`. Integration tests in `tests/<package>_integration_tests/` spin real infra (Postgres/Vault/Redis) via the shared `container_builders` helper, need Docker, and stay **out** of the unit-test sweep.
+- Unit tests in `tests/<package>_unit_tests/` start no server. Integration tests in `tests/<package>_integration_tests/` run against a real one: Postgres/Vault/Redis/anvil through the shared `container_builders` helper (needs Docker), or an `httptest` server; they stay **out** of the unit-test sweep.
+- **HTTP adapters**: only a client or transport test runs against an `httptest` server, as an integration test; every other test, a service included, mocks the client and stays a unit test.
+- **Blockchain adapters**: a test that reaches a chain is an integration test on anvil through `container_builders`, its contracts deployed from Solidity fixtures; never a fake JSON-RPC server. A case anvil cannot produce stays untested.
 
 ## 4. Mocks — generated, never hand-written
 - Regenerate after **any** interface change: `deepsearch-mockgen -S ./src -O ./tests -A -P` (https://github.com/FournyP/deepsearch-mockgen-cli).
