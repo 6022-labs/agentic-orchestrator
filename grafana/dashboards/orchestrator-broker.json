@@ -52,10 +52,10 @@
           "uid": "mimir"
         },
         "query": {
-          "query": "label_values(service_name)",
+          "query": "label_values(broker_turn_active, service_name)",
           "refId": "service"
         },
-        "definition": "label_values(service_name)",
+        "definition": "label_values(broker_turn_active, service_name)",
         "includeAll": true,
         "allValue": ".*",
         "multi": true,

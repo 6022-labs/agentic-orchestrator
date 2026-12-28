@@ -1,6 +1,6 @@
 # agentic-orchestrator
 
-The 6022 orchestrator: one git repo, one `go.work` workspace. Works alone: no plugin, skill or outside file needed. These rules apply to every module in it.
+The 6022 orchestrator: one git repo, one Go module, two hosts. Works alone: no plugin, skill or outside file needed. These rules apply to every module in it.
 
 <!-- Shared rules: same text in every repo. Change it everywhere or nowhere; exceptions go under "This repo". -->
 
@@ -62,16 +62,20 @@ Hexagonal: a domain package holds `configurations/ services/ services/interfaces
 
 ## This repo
 
-### Modules
+### Hosts
 
-| Module | Purpose |
+| Host | Purpose |
 |---|---|
-| `agent-identity` | Identity domain (on-chain agent identity / NFT / ENS) |
-| `agent-swarm` | Swarm domain (conversation broker, ENS discovery, remote-agent invocation) |
-| `gateway` | Auth + config gateway |
-| `channels-and-integrations/slack-bridge` | Slack channel bridge |
+| `src/gateway_host` | Public API and authentication (port 3000); proxies to the runtime and verifies chat-platform webhooks |
+| `src/runtime_host` | Everything else: agent identity, chain synchronizer, agent swarm, channels (port 5001, loopback by default, routes under `/internal`) |
 
-Each module has its own `src/`, `tests/` and `common/`.
+### Layout
+
+- Domains: `agent_identity`, `agent_swarm`, `channel_slack`, `gateway`. Shared infrastructure: `common`, `runtime_common`, `runtime_common_mvc`, `runtime_db`, `runtime_redis`, `gateway_redis`.
+- A chat platform is a `channel_<platform>` domain with its adapters under the same prefix (`channel_slack_mvc`, `channel_slack_http_slack`), so channels sort together in `src/`.
+- The runtime uses one Postgres database (public schema); migrations live in `src/runtime_db/migrations`.
+- The gateway reaches the runtime through `gateway_http_runtime` (generated client, `src/gateway_http_runtime/clients/generate_client.sh`).
+- Env keys are `SECTION__KEY`: `GATEWAY_HOST__*` and `RUNTIME_HOST__*` for the hosts, `RUNTIME_CLIENT__BASE_URL` for the gateway's runtime URL. Only the gateway gets `SLACK__SIGNING_SECRET`.
 
 ### Tier-services
 
@@ -95,4 +99,6 @@ Hosts export metrics through `common/observability.ChangedMetricExporter`, which
 
 ### Commands
 
-From the root: `make build`, `make lint`, `make test`, `make fmt`. There is no `make mocks`: run `deepsearch-mockgen-cli -S ./src -O ./tests -A -P` inside the module. Swagger docs: `scripts/generate_swagger_docs_for_hosts.sh`.
+- `make build`, `make lint`, `make test`, `make fmt`, `make swagger`, `make tidy`. `make mocks` needs `deepsearch-mockgen-cli` v1.0.9 or later.
+- Images: `Dockerfile` (all-in-one: nginx, gateway, runtime, web; port 5000), `src/gateway_host/Dockerfile` and `src/runtime_host/Dockerfile` build from the repo root, `web/Dockerfile` from `web/`.
+- `docker compose up`, or `docker compose -f docker-compose.yml -f docker-compose.local-chain.yml up` for Anvil; the runtime port is not published.

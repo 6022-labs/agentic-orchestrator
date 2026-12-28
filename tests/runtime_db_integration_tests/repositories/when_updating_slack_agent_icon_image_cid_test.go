@@ -1,0 +1,101 @@
+package repositories_test
+
+import (
+	"context"
+
+	"testing"
+
+	"github.com/6022-labs/agentic-orchestrator/src/runtime_db"
+	"github.com/6022-labs/agentic-orchestrator/src/runtime_db/repositories"
+	"github.com/6022-labs/agentic-orchestrator/tests/common_tests/container_builders"
+	"github.com/6022-labs/agentic-orchestrator/tests/common_tests/model_builders"
+	"github.com/stretchr/testify/assert"
+)
+
+type WhenUpdatingSlackAgentIconImageCidTestingSuite struct {
+	dbName   string
+	dbClient *runtime_db.DatabaseClient
+
+	sut *repositories.SlackAgentRepository
+}
+
+func WhenUpdatingSlackAgentIconImageCidBeforeEach(t *testing.T) *WhenUpdatingSlackAgentIconImageCidTestingSuite {
+	dbName, dbClient := newMigratedDatabase(t)
+
+	sut := repositories.NewSlackAgentRepository(dbClient)
+
+	return &WhenUpdatingSlackAgentIconImageCidTestingSuite{
+		dbName:   dbName,
+		dbClient: dbClient,
+
+		sut: sut,
+	}
+}
+
+func WhenUpdatingSlackAgentIconImageCidAfterEach(suite *WhenUpdatingSlackAgentIconImageCidTestingSuite) {
+	container_builders.GetPostgresContainerBuilder().DropDatabase(suite.dbName)
+}
+
+func TestWhenUpdatingSlackAgentIconImageCid(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Given slack agent does not exist", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingSlackAgentIconImageCidBeforeEach(t)
+			defer WhenUpdatingSlackAgentIconImageCidAfterEach(suite)
+
+			iconImageCid := "bafybeibwzifn5t5c6q4g3y3lt7z7e3z7e3z7e3z7e3z7e3z7e3z7e3z7e3"
+
+			err := suite.sut.UpdateIconImageCid(context.Background(), "0x123", 1, &iconImageCid)
+
+			assert.EqualError(
+				t,
+				err,
+				"error while updating icon image cid, no rows updated for collection_address 0x123 and collection_token_id 1",
+			)
+		})
+	})
+
+	t.Run("Given slack agent exists", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should update icon image cid", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenUpdatingSlackAgentIconImageCidBeforeEach(t)
+			defer WhenUpdatingSlackAgentIconImageCidAfterEach(suite)
+
+			slackAgent := model_builders.NewSlackAgentBuilder().Build()
+
+			_, err := suite.sut.Save(context.Background(), slackAgent)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			iconImageCid := "bafybeibwzifn5t5c6q4g3y3lt7z7e3z7e3z7e3z7e3z7e3z7e3z7e3"
+
+			err = suite.sut.UpdateIconImageCid(context.Background(),
+				slackAgent.CollectionAddress,
+				slackAgent.CollectionTokenId,
+				&iconImageCid,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			updatedAgent, err := suite.sut.GetByCollectionAddressAndCollectionTokenId(context.Background(),
+				slackAgent.CollectionAddress,
+				slackAgent.CollectionTokenId,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			assert.Equal(t, iconImageCid, *updatedAgent.IconImageCid)
+		})
+	})
+}

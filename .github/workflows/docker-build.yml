@@ -3,21 +3,13 @@ name: Docker Build
 on:
   pull_request:
     paths:
-      - "agent-identity/src/registry_host/Dockerfile"
-      - "agent-identity/src/registry_host/.dockerignore"
-      - "agent-identity/src/registry_synchronizer_host/Dockerfile"
-      - "agent-identity/src/registry_synchronizer_host/.dockerignore"
-      - "agent-swarm/src/conversation_broker_host/Dockerfile"
-      - "agent-swarm/src/conversation_broker_host/.dockerignore"
-      - "channels-and-integrations/slack-bridge/src/slack_bridge_external_host/Dockerfile"
-      - "channels-and-integrations/slack-bridge/src/slack_bridge_external_host/.dockerignore"
-      - "channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/Dockerfile"
-      - "channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/.dockerignore"
-      - "gateway/src/gateway_host/Dockerfile"
-      - "gateway/src/gateway_host/.dockerignore"
-      - "web/Dockerfile"
-      - "web/.dockerignore"
-      - "web/nginx.conf"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "nginx.conf"
+      - "docker-entrypoint.sh"
+      - "src/gateway_host/Dockerfile"
+      - "src/runtime_host/Dockerfile"
+      - "web/**"
       - "grafana/Dockerfile"
       - "grafana/docker-entrypoint.sh"
       - "grafana/dashboards/**"
@@ -52,29 +44,20 @@ jobs:
         uses: dorny/paths-filter@v4
         with:
           filters: |
-            agent-identity/src/registry_host/Dockerfile:
-              - "agent-identity/src/registry_host/Dockerfile"
-              - "agent-identity/src/registry_host/.dockerignore"
+            Dockerfile:
+              - "Dockerfile"
+              - ".dockerignore"
+              - "nginx.conf"
+              - "docker-entrypoint.sh"
+              - "web/**"
               - &workflow ".github/workflows/docker-build.yml"
-            agent-identity/src/registry_synchronizer_host/Dockerfile:
-              - "agent-identity/src/registry_synchronizer_host/Dockerfile"
-              - "agent-identity/src/registry_synchronizer_host/.dockerignore"
+            src/gateway_host/Dockerfile:
+              - "src/gateway_host/Dockerfile"
+              - ".dockerignore"
               - *workflow
-            agent-swarm/src/conversation_broker_host/Dockerfile:
-              - "agent-swarm/src/conversation_broker_host/Dockerfile"
-              - "agent-swarm/src/conversation_broker_host/.dockerignore"
-              - *workflow
-            channels-and-integrations/slack-bridge/src/slack_bridge_external_host/Dockerfile:
-              - "channels-and-integrations/slack-bridge/src/slack_bridge_external_host/Dockerfile"
-              - "channels-and-integrations/slack-bridge/src/slack_bridge_external_host/.dockerignore"
-              - *workflow
-            channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/Dockerfile:
-              - "channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/Dockerfile"
-              - "channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/.dockerignore"
-              - *workflow
-            gateway/src/gateway_host/Dockerfile:
-              - "gateway/src/gateway_host/Dockerfile"
-              - "gateway/src/gateway_host/.dockerignore"
+            src/runtime_host/Dockerfile:
+              - "src/runtime_host/Dockerfile"
+              - ".dockerignore"
               - *workflow
             web/Dockerfile:
               - "web/Dockerfile"
@@ -117,14 +100,13 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
-      # Go host images build from their module root, the others from their own folder.
+      # The Go images build from the repo root, the others from their own folder.
       - name: Build
         env:
           DOCKERFILE: ${{ matrix.dockerfile }}
         run: |
           case "$DOCKERFILE" in
-            src/*) context=. ;;
-            */src/*) context="${DOCKERFILE%%/src/*}" ;;
+            Dockerfile | src/*) context=. ;;
             *) context="$(dirname "$DOCKERFILE")" ;;
           esac
           docker build --file "$DOCKERFILE" "$context"

@@ -24,24 +24,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - image: agentic-orchestrator
+            dockerfile: Dockerfile
+            context: .
           - image: agentic-orchestrator-gateway
-            dockerfile: gateway/src/gateway_host/Dockerfile
-            context: gateway
-          - image: agentic-orchestrator-registry
-            dockerfile: agent-identity/src/registry_host/Dockerfile
-            context: agent-identity
-          - image: agentic-orchestrator-registry-synchronizer
-            dockerfile: agent-identity/src/registry_synchronizer_host/Dockerfile
-            context: agent-identity
-          - image: agentic-orchestrator-conversation-broker
-            dockerfile: agent-swarm/src/conversation_broker_host/Dockerfile
-            context: agent-swarm
-          - image: agentic-orchestrator-slack-bridge-internal
-            dockerfile: channels-and-integrations/slack-bridge/src/slack_bridge_internal_host/Dockerfile
-            context: channels-and-integrations/slack-bridge
-          - image: agentic-orchestrator-slack-bridge-external
-            dockerfile: channels-and-integrations/slack-bridge/src/slack_bridge_external_host/Dockerfile
-            context: channels-and-integrations/slack-bridge
+            dockerfile: src/gateway_host/Dockerfile
+            context: .
+          - image: agentic-orchestrator-runtime
+            dockerfile: src/runtime_host/Dockerfile
+            context: .
           - image: agentic-orchestrator-web
             dockerfile: web/Dockerfile
             context: web

@@ -1,0 +1,102 @@
+package configurations
+
+import (
+	"time"
+
+	"github.com/6022-labs/agentic-orchestrator/src/common/mvc"
+	mvc_middlewares "github.com/6022-labs/agentic-orchestrator/src/common/mvc/middlewares"
+	"github.com/6022-labs/agentic-orchestrator/src/common/settings"
+	gateway_settings "github.com/6022-labs/agentic-orchestrator/src/gateway/settings"
+	_ "github.com/6022-labs/agentic-orchestrator/src/gateway_host/docs"
+	orchestrator_mvc "github.com/6022-labs/agentic-orchestrator/src/gateway_mvc"
+	"github.com/6022-labs/agentic-orchestrator/src/gateway_mvc/middlewares"
+	fiberotel "github.com/gofiber/contrib/v3/otel"
+	"github.com/gofiber/contrib/v3/swaggo"
+	fiberzap "github.com/gofiber/contrib/v3/zap"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
+	"go.uber.org/dig"
+	"go.uber.org/zap"
+)
+
+const AppName = "6022-Orchestrator-Gateway"
+
+func ConfigureServer(container *dig.Container) {
+	if err := container.Provide(newHttpServer); err != nil {
+		panic(err)
+	}
+
+	if err := container.Invoke(registerRoutes); err != nil {
+		panic(err)
+	}
+}
+
+func newHttpServer(
+	hostSettings *settings.HostSettings,
+	proxySettings *gateway_settings.ProxySettings,
+	errorWriter *mvc.ErrorWriter,
+) *fiber.App {
+	return fiber.New(fiber.Config{
+		AppName:            AppName,
+		BodyLimit:          hostSettings.BodyLimitBytes,
+		ErrorHandler:       errorWriter.Write,
+		ProxyHeader:        proxySettings.Header,
+		TrustProxy:         proxySettings.Header != "",
+		TrustProxyConfig:   fiber.TrustProxyConfig{Proxies: proxySettings.TrustedProxies},
+		EnableIPValidation: true,
+	})
+}
+
+type registerRoutesParams struct {
+	dig.In
+
+	App                      *fiber.App
+	Logger                   *zap.Logger
+	RateLimitSettings        *gateway_settings.RateLimitSettings
+	CorsSettings             *gateway_settings.CorsSettings
+	AuthenticationMiddleware *middlewares.AuthenticationMiddleware
+	RequestMetrics           *mvc_middlewares.ApiRequestMetricsMiddleware
+	PanicRecovery            *mvc_middlewares.PanicRecoveryMiddleware
+	Controllers              []orchestrator_mvc.ControllerInterface `group:"controllers"`
+}
+
+func registerRoutes(p registerRoutesParams) {
+	p.App.Use(cors.New(cors.Config{
+		AllowOrigins: p.CorsSettings.AllowOrigins,
+		AllowHeaders: []string{"*"},
+	}))
+
+	// Spans only: ApiRequestMetrics owns http.server.*.
+	p.App.Use(fiberotel.New(fiberotel.WithoutMetrics(true)))
+	p.App.Use(p.RequestMetrics.Handle)
+
+	p.App.Use(fiberzap.New(fiberzap.Config{
+		Logger: p.Logger,
+	}))
+	p.App.Use(p.PanicRecovery.Handle)
+
+	p.App.Use(limiter.New(limiter.Config{
+		Next: func(c fiber.Ctx) bool {
+			return c.Method() == fiber.MethodPost &&
+				fiber.RoutePatternMatch(c.Path(), orchestrator_mvc.CHANNEL_WEBHOOK_ENDPOINT)
+		},
+		Max:        p.RateLimitSettings.RequestsPerSecond,
+		Expiration: 1 * time.Second,
+		LimitReached: func(fiber.Ctx) error {
+			return fiber.ErrTooManyRequests
+		},
+	}))
+
+	p.App.Get("/swagger/*", swaggo.New())
+
+	for _, controller := range p.Controllers {
+		controller.InitUnauthenticatedRoutes(p.App)
+	}
+
+	p.App.Use(p.AuthenticationMiddleware.Handle)
+
+	for _, controller := range p.Controllers {
+		controller.InitAuthenticatedRoutes(p.App)
+	}
+}

@@ -1,18 +1,19 @@
 services:
   gateway-host:
     build:
-      context: ./gateway
+      context: .
       dockerfile: ./src/gateway_host/Dockerfile
     container_name: gateway-host
     ports:
-      - "5000:5000"
+      - "5000:3000"
     environment:
       - TELEMETRY__ENABLED=true
       - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
       - TELEMETRY__INSECURE=true
       - TELEMETRY__INSTANCE_ID=gateway-1
       - TELEMETRY__ENVIRONMENT=local
-      - HOST__API_PORT=5000
+      - GATEWAY_HOST__API_PORT=3000
+      - RUNTIME_CLIENT__BASE_URL=http://runtime-host:5001
       - REDIS__HOST=redis:6379
       - REDIS__DB=0
       - REDIS__PASSWORD=
@@ -21,177 +22,63 @@ services:
       - JWT__REFRESH_TTL=604800
       - JWT__REFRESH_IDLE_TTL=172800
       - CONSOLE__URL=http://localhost:3000
-      # Same key as the broker.
+      # Same key as the runtime.
       - WALLET__PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-      - AGENT_IDENTITY_REGISTRY__BASE_URL=http://registry-host:5000
-      - CONVERSATION_BROKER__BASE_URL=http://conversation-broker-host:3000
       # Amoy only; addresses from evm_chains.json.
       - BLOCKCHAIN__EVM_CHAINS__80002__SCANNER_BASE_URL=https://amoy.polygonscan.com
-      - PLATFORM_BRIDGES__SLACK_BRIDGE__BASE_URL=http://slack-bridge-internal-host:3000
+      # Slack webhooks are verified here; the runtime holds the other Slack secrets.
+      - SLACK__ENABLED=false
+      # - SLACK__SIGNING_SECRET=change-me
     networks:
       orchestrator-network:
     depends_on:
       redis:
         condition: service_started
-      registry-host:
-        condition: service_started
-      conversation-broker-host:
-        condition: service_started
-      slack-bridge-internal-host:
+      runtime-host:
         condition: service_started
 
-  registry-synchronizer-host:
+  # Reached by the gateway only: its port is not published.
+  runtime-host:
     build:
-      context: ./agent-identity
-      dockerfile: ./src/registry_synchronizer_host/Dockerfile
-    container_name: registry-synchronizer-host
+      context: .
+      dockerfile: ./src/runtime_host/Dockerfile
+    container_name: runtime-host
     environment:
       - TELEMETRY__ENABLED=true
       - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
       - TELEMETRY__INSECURE=true
-      - TELEMETRY__INSTANCE_ID=registry-synchronizer-1
+      - TELEMETRY__INSTANCE_ID=runtime-1
       - TELEMETRY__ENVIRONMENT=local
-      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=agent_identity sslmode=disable
+      - RUNTIME_HOST__API_PORT=5001
+      - RUNTIME_HOST__LISTEN_ADDRESS=0.0.0.0
+      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=orchestrator sslmode=disable
+      - REDIS__HOST=redis:6379
+      - REDIS__DB=0
+      - REDIS__PASSWORD=
+      - WALLET__PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
       - BLOCKCHAIN__CHAIN_ID=80002
       - DECENTRALIZED_DOMAIN_NAME_PROVIDER__DOMAIN_EXTENSION=eth
       - RPC_NODE__WS_URL=wss://polygon-amoy-bor-rpc.publicnode.com
       - RPC_NODE__HTTP_URL=https://polygon-amoy-bor-rpc.publicnode.com
       - RPC_NODE__REQUEST_TIMEOUT_SECONDS=10
       - SYNC__BLOCK_FINALIZATION_DELAY=2s
-    networks:
-      orchestrator-network:
-    depends_on:
-      db:
-        condition: service_healthy
-
-  registry-host:
-    build:
-      context: ./agent-identity
-      dockerfile: ./src/registry_host/Dockerfile
-    container_name: registry-host
-    ports:
-      - "5005:5000"
-    environment:
-      - TELEMETRY__ENABLED=true
-      - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
-      - TELEMETRY__INSECURE=true
-      - TELEMETRY__INSTANCE_ID=registry-1
-      - TELEMETRY__ENVIRONMENT=local
-      - HOST__API_PORT=5000
-      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=agent_identity sslmode=disable
-    networks:
-      orchestrator-network:
-    depends_on:
-      db:
-        condition: service_healthy
-
-  conversation-broker-host:
-    build:
-      context: ./agent-swarm
-      dockerfile: ./src/conversation_broker_host/Dockerfile
-    container_name: conversation-broker-host
-    ports:
-      - "5004:3000"
-    environment:
-      - TELEMETRY__ENABLED=true
-      - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
-      - TELEMETRY__INSECURE=true
-      - TELEMETRY__INSTANCE_ID=conversation-broker-1
-      - TELEMETRY__ENVIRONMENT=local
-      - HOST__API_PORT=3000
-      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=agent_swarm sslmode=disable
-      - AGENT_IDENTITY_REGISTRY__BASE_URL=http://registry-host:5000
-      - BLOCKCHAIN__CHAIN_ID=80002
-      - RPC_NODE__HTTP_URL=https://polygon-amoy-bor-rpc.publicnode.com
-      - RPC_NODE__REQUEST_TIMEOUT_SECONDS=10
       - REMOTE_AGENT__REQUEST_TIMEOUT_SECONDS=120
+      # Set to true to call agents over http or on private addresses, local use only.
+      - REMOTE_AGENT__ALLOW_PRIVATE_NETWORKS=false
       - REMOTE_AGENT__MAX_RESPONSE_BYTES=1048576
       - REMOTE_AGENT_RESOLUTION__CACHE_TTL_SECONDS=300
-      - REGISTRY_AGENT_RESOLUTION__CACHE_TTL_SECONDS=120
-      - REDIS__HOST=redis:6379
-      - REDIS__DB=0
-      - REDIS__PASSWORD=
-      - WALLET__PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+      # To enable Slack, set the four values below and SLACK__ENABLED=true; the signing secret goes to the gateway.
+      - SLACK__ENABLED=false
+      # - SLACK__BRIDGE_ID=1b2c3d4e-5555-4666-8777-888899990000
+      # - SLACK__APP_ID=change-me
+      # - SLACK__BOT_TOKEN=xoxb-change-me
+      # - VERIFY_WALLET_OWNERSHIP__ORCHESTRATOR_FRONT_BASE_URL=http://localhost:3000
     networks:
       orchestrator-network:
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
-      registry-host:
-        condition: service_started
-
-  slack-bridge-internal-host:
-    build:
-      context: ./channels-and-integrations/slack-bridge
-      dockerfile: ./src/slack_bridge_internal_host/Dockerfile
-    container_name: slack-bridge-internal-host
-    ports:
-      - "5101:3000"
-    environment:
-      - TELEMETRY__ENABLED=true
-      - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
-      - TELEMETRY__INSECURE=true
-      - TELEMETRY__INSTANCE_ID=slack-bridge-internal-1
-      - TELEMETRY__ENVIRONMENT=local
-      - HOST__API_PORT=3000
-      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=slack_bridge sslmode=disable
-      - REDIS__HOST=redis:6379
-      - REDIS__DB=0
-      - REDIS__PASSWORD=
-      - SLACK__APP_ID=change-me
-      - SLACK__CLIENT_SECRET=change-me
-      - SLACK__SIGNING_SECRET=change-me
-      - SLACK__BOT_TOKEN=xoxb-change-me
-      - CONVERSATION_BROKER__BASE_URL=http://conversation-broker-host:3000
-      - CONVERSATION_BROKER__CALLBACK_URL=http://slack-bridge-internal-host:3000
-      - CONVERSATION_BROKER__BRIDGE_ID=1b2c3d4e-5555-4666-8777-888899990000
-    networks:
-      orchestrator-network:
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      conversation-broker-host:
-        condition: service_started
-
-  slack-bridge-external-host:
-    build:
-      context: ./channels-and-integrations/slack-bridge
-      dockerfile: ./src/slack_bridge_external_host/Dockerfile
-    container_name: slack-bridge-external-host
-    ports:
-      - "5102:3000"
-    environment:
-      - TELEMETRY__ENABLED=true
-      - TELEMETRY__ENDPOINT=orchestrator-alloy:4317
-      - TELEMETRY__INSECURE=true
-      - TELEMETRY__INSTANCE_ID=slack-bridge-external-1
-      - TELEMETRY__ENVIRONMENT=local
-      - HOST__API_PORT=3000
-      - DATABASE__URL=host=db port=5432 user=postgres password=root dbname=slack_bridge sslmode=disable
-      - REDIS__HOST=redis:6379
-      - REDIS__DB=0
-      - REDIS__PASSWORD=
-      - SLACK__APP_ID=change-me
-      - SLACK__CLIENT_SECRET=change-me
-      - SLACK__SIGNING_SECRET=change-me
-      - SLACK__BOT_TOKEN=xoxb-change-me
-      - AGENT_IDENTITY_REGISTRY__BASE_URL=http://registry-host:5000
-      - VERIFY_WALLET_OWNERSHIP__ORCHESTRATOR_FRONT_BASE_URL=http://localhost:3000
-      - CONVERSATION_BROKER__BASE_URL=http://conversation-broker-host:3000
-      - CONVERSATION_BROKER__CALLBACK_URL=http://slack-bridge-internal-host:3000
-      - CONVERSATION_BROKER__BRIDGE_ID=1b2c3d4e-5555-4666-8777-888899990000
-    networks:
-      orchestrator-network:
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      conversation-broker-host:
         condition: service_started
 
   web-ui:
@@ -203,7 +90,7 @@ services:
         VITE_ENVIRONMENT: local
     container_name: web-ui
     environment:
-      - GATEWAY__BASE_URL=http://gateway-host:5000
+      - GATEWAY__BASE_URL=http://gateway-host:3000
     ports:
       - "3000:80"
     networks:
@@ -218,6 +105,7 @@ services:
     environment:
       POSTGRES_USER: "postgres"
       POSTGRES_PASSWORD: "root"
+      POSTGRES_DB: "orchestrator"
     ports:
       - "5432:5432"
     healthcheck:
@@ -229,10 +117,6 @@ services:
       orchestrator-network:
     volumes:
       - db-data:/var/lib/postgresql
-    # One database per domain, so migrations don't clash.
-    configs:
-      - source: postgres-init
-        target: /docker-entrypoint-initdb.d/init.sql
 
   pgadmin:
     image: "dpage/pgadmin4:9.18"
@@ -345,11 +229,6 @@ services:
       orchestrator-network:
 
 configs:
-  postgres-init:
-    content: |
-      CREATE DATABASE agent_identity;
-      CREATE DATABASE agent_swarm;
-      CREATE DATABASE slack_bridge;
   pgadmin-servers:
     content: |
       {
