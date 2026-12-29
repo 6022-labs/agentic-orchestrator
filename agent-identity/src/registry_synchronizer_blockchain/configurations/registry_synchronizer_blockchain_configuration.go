@@ -10,6 +10,7 @@ import (
 
 	common_settings "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/settings"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/clients"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/metrics"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/services"
@@ -85,9 +86,10 @@ func AddRegistrySynchronizerBlockchainConfiguration(container *dig.Container) {
 	}
 
 	// Ethereum clients
-	err = container.Provide(func(rpcNodeSettings *settings.RpcNodeSettings) (*ethclient.Client, error) {
-		return ethclient.Dial(rpcNodeSettings.WsUrl)
-	}, dig.Name("ws"))
+	err = container.Provide(
+		clients.NewSubscriptionClient,
+		dig.As(new(clients.SubscriptionClientInterface)),
+	)
 	if err != nil {
 		panic(err)
 	}

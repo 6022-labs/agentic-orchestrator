@@ -5,11 +5,11 @@ import (
 	"fmt"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/clients"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/settings"
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/ethereum/go-ethereum/event"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
@@ -17,7 +17,7 @@ import (
 
 type AgentCollectionsManagerEventSubscriptionProvider struct {
 	logger                          *zap.Logger
-	client                          *ethclient.Client
+	client                          clients.SubscriptionClientInterface
 	agentCollectionsManagerSettings *settings.AgentCollectionsManagerSettings
 }
 
@@ -25,7 +25,7 @@ type NewAgentCollectionsManagerEventSubscriptionProviderParams struct {
 	dig.In
 
 	Logger                          *zap.Logger
-	Client                          *ethclient.Client `name:"ws"`
+	Client                          clients.SubscriptionClientInterface
 	AgentCollectionsManagerSettings *settings.AgentCollectionsManagerSettings
 }
 
