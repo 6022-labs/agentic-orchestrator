@@ -21,9 +21,10 @@ import (
 type WhenListeningToMintProposalRemovedEventsTestingSuite struct {
 	sut *registry_synchronizer_listeners.AgentCollectionMintProposalRemovedListener
 
-	chainEventMetricsMock *chain_metrics_mocks.MockChainEventMetricsInterface
-	subscriptionProvider  *interfaces_mocks.MockAgentCollectionEventSubscriptionProviderInterface
-	blockEventsQueue      *interfaces_mocks.MockBlockEventsQueueInterface
+	agentCollectionRepository *repositories_mocks.MockAgentCollectionRepositoryInterface
+	chainEventMetricsMock     *chain_metrics_mocks.MockChainEventMetricsInterface
+	subscriptionProvider      *interfaces_mocks.MockAgentCollectionEventSubscriptionProviderInterface
+	blockEventsQueue          *interfaces_mocks.MockBlockEventsQueueInterface
 
 	events       chan *abi.AgentCollectionV1MintProposalRemoved
 	subscription *stubSubscription
@@ -62,9 +63,10 @@ func WhenListeningToMintProposalRemovedEventsBeforeEach(
 	return &WhenListeningToMintProposalRemovedEventsTestingSuite{
 		sut: sut,
 
-		chainEventMetricsMock: chainEventMetricsMock,
-		subscriptionProvider:  subscriptionProvider,
-		blockEventsQueue:      blockEventsQueue,
+		agentCollectionRepository: agentCollectionRepository,
+		chainEventMetricsMock:     chainEventMetricsMock,
+		subscriptionProvider:      subscriptionProvider,
+		blockEventsQueue:          blockEventsQueue,
 
 		events:       events,
 		subscription: subscription,
@@ -209,6 +211,35 @@ func TestWhenListeningToMintProposalRemovedEvents(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("subscription was never counted as closed")
 			}
+		})
+	})
+
+	t.Run("Given a previous run that left an error", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should listen without it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListeningToMintProposalRemovedEventsBeforeEach(t)
+
+			closed := make(chan struct{})
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionOpened(gomock.Any(), "MintProposalRemoved", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionError(gomock.Any(), "MintProposalRemoved", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionClosed(gomock.Any(), "MintProposalRemoved", testChainId).
+				Do(func(context.Context, string, uint64) { close(closed) })
+			assert.NoError(t, suite.sut.SubscribeAll(t.Context()))
+			suite.subscription.errors <- assert.AnError
+			<-closed
+			suite.agentCollectionRepository.EXPECT().GetAll(gomock.Any()).Return(nil, nil)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			assert.NoError(t, suite.sut.SubscribeAll(ctx))
+			cancel()
+
+			assert.NoError(t, suite.sut.Listen(ctx))
 		})
 	})
 }

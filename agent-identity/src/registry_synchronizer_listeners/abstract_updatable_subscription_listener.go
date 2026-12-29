@@ -2,15 +2,18 @@ package registry_synchronizer_listeners
 
 import (
 	"context"
-
 	"sync"
 
 	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
 )
+
+const listenerErrorsBuffer = 8
 
 type AbstractUpdatableSubscriptionListener struct {
 	subscription     ethereum.Subscription
 	oldSubscriptions []ethereum.Subscription
+	trackedAddresses []common.Address
 	lastBlockSeen    uint64
 	needsRebuild     bool
 
@@ -25,8 +28,7 @@ func NewAbstractUpdatableSubscriptionListener(
 	rebuildSubscription func(ctx context.Context) error,
 ) *AbstractUpdatableSubscriptionListener {
 	return &AbstractUpdatableSubscriptionListener{
-		oldSubscriptions: []ethereum.Subscription{},
-		errCh:            make(chan error, 8),
+		errCh: make(chan error, listenerErrorsBuffer),
 
 		rebuildSubscription: rebuildSubscription,
 	}
@@ -44,6 +46,27 @@ func (l *AbstractUpdatableSubscriptionListener) Listen(ctx context.Context) erro
 		}
 	}
 
+	l.closeSubscriptions()
+
+	return err
+}
+
+// reset forgets the previous run, after closing what a rebuild may have opened while that run was stopping.
+func (l *AbstractUpdatableSubscriptionListener) reset() {
+	l.closeSubscriptions()
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.subscription = nil
+	l.oldSubscriptions = nil
+	l.trackedAddresses = nil
+	l.lastBlockSeen = 0
+	l.needsRebuild = false
+	l.errCh = make(chan error, listenerErrorsBuffer)
+}
+
+func (l *AbstractUpdatableSubscriptionListener) closeSubscriptions() {
 	l.mu.Lock()
 	if l.subscription != nil {
 		l.subscription.Unsubscribe()
@@ -54,8 +77,6 @@ func (l *AbstractUpdatableSubscriptionListener) Listen(ctx context.Context) erro
 	l.mu.Unlock()
 
 	l.wg.Wait()
-
-	return err
 }
 
 func (l *AbstractUpdatableSubscriptionListener) OnBlockProcessed(ctx context.Context, blockNumber uint64) {

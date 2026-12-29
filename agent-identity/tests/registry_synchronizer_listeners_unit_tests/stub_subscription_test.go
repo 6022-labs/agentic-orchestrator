@@ -32,4 +32,11 @@ func (s *stubSubscription) Unsubscribe() {
 
 func (s *stubSubscription) Err() <-chan error { return s.errors }
 
+func (s *stubSubscription) unsubscribed() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return s.unsubscribeSeen
+}
+
 var _ ethereum.Subscription = (*stubSubscription)(nil)

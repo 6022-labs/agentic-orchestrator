@@ -28,8 +28,6 @@ type AgentCollectionMintProposalRemovedListener struct {
 	agentCollectionRepository                repositories.AgentCollectionRepositoryInterface
 	blockEventsQueue                         interfaces.BlockEventsQueueInterface
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface
-
-	trackedAddresses []common.Address
 }
 
 func NewAgentCollectionMintProposalRemovedListener(
@@ -49,8 +47,6 @@ func NewAgentCollectionMintProposalRemovedListener(
 		agentCollectionRepository:                agentCollectionRepository,
 		blockEventsQueue:                         blockEventsQueue,
 		agentCollectionEventSubscriptionProvider: agentCollectionEventSubscriptionProvider,
-
-		trackedAddresses: []common.Address{},
 	}
 	el.AbstractUpdatableSubscriptionListener = NewAbstractUpdatableSubscriptionListener(el.rebuildSubscription)
 
@@ -62,6 +58,8 @@ func (listener *AgentCollectionMintProposalRemovedListener) Listen(ctx context.C
 }
 
 func (listener *AgentCollectionMintProposalRemovedListener) SubscribeAll(ctx context.Context) error {
+	listener.reset()
+
 	collections, err := listener.agentCollectionRepository.GetAll(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get agent collections: %w", err)

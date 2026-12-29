@@ -21,9 +21,10 @@ import (
 type WhenListeningToAgentImageUpdatedEventsTestingSuite struct {
 	sut *registry_synchronizer_listeners.AgentCollectionAgentImageUpdatedListener
 
-	chainEventMetricsMock *chain_metrics_mocks.MockChainEventMetricsInterface
-	subscriptionProvider  *interfaces_mocks.MockAgentCollectionEventSubscriptionProviderInterface
-	blockEventsQueue      *interfaces_mocks.MockBlockEventsQueueInterface
+	agentCollectionRepository *repositories_mocks.MockAgentCollectionRepositoryInterface
+	chainEventMetricsMock     *chain_metrics_mocks.MockChainEventMetricsInterface
+	subscriptionProvider      *interfaces_mocks.MockAgentCollectionEventSubscriptionProviderInterface
+	blockEventsQueue          *interfaces_mocks.MockBlockEventsQueueInterface
 
 	events       chan *abi.AgentCollectionV1AgentImageUpdated
 	subscription *stubSubscription
@@ -62,9 +63,10 @@ func WhenListeningToAgentImageUpdatedEventsBeforeEach(
 	return &WhenListeningToAgentImageUpdatedEventsTestingSuite{
 		sut: sut,
 
-		chainEventMetricsMock: chainEventMetricsMock,
-		subscriptionProvider:  subscriptionProvider,
-		blockEventsQueue:      blockEventsQueue,
+		agentCollectionRepository: agentCollectionRepository,
+		chainEventMetricsMock:     chainEventMetricsMock,
+		subscriptionProvider:      subscriptionProvider,
+		blockEventsQueue:          blockEventsQueue,
 
 		events:       events,
 		subscription: subscription,
@@ -209,6 +211,35 @@ func TestWhenListeningToAgentImageUpdatedEvents(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("subscription was never counted as closed")
 			}
+		})
+	})
+
+	t.Run("Given a previous run that left an error", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should listen without it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListeningToAgentImageUpdatedEventsBeforeEach(t)
+
+			closed := make(chan struct{})
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionOpened(gomock.Any(), "AgentImageUpdated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionError(gomock.Any(), "AgentImageUpdated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionClosed(gomock.Any(), "AgentImageUpdated", testChainId).
+				Do(func(context.Context, string, uint64) { close(closed) })
+			assert.NoError(t, suite.sut.SubscribeAll(t.Context()))
+			suite.subscription.errors <- assert.AnError
+			<-closed
+			suite.agentCollectionRepository.EXPECT().GetAll(gomock.Any()).Return(nil, nil)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			assert.NoError(t, suite.sut.SubscribeAll(ctx))
+			cancel()
+
+			assert.NoError(t, suite.sut.Listen(ctx))
 		})
 	})
 }

@@ -28,8 +28,6 @@ type AgentCollectionAgentAttributeUpdatedListener struct {
 	agentCollectionRepository                repositories.AgentCollectionRepositoryInterface
 	blockEventsQueue                         interfaces.BlockEventsQueueInterface
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface
-
-	trackedAddresses []common.Address
 }
 
 func NewAgentCollectionAgentAttributeUpdatedListener(
@@ -49,8 +47,6 @@ func NewAgentCollectionAgentAttributeUpdatedListener(
 		agentCollectionRepository:                agentCollectionRepository,
 		blockEventsQueue:                         blockEventsQueue,
 		agentCollectionEventSubscriptionProvider: agentCollectionEventSubscriptionProvider,
-
-		trackedAddresses: []common.Address{},
 	}
 	el.AbstractUpdatableSubscriptionListener = NewAbstractUpdatableSubscriptionListener(el.rebuildSubscription)
 
@@ -62,6 +58,8 @@ func (listener *AgentCollectionAgentAttributeUpdatedListener) Listen(ctx context
 }
 
 func (listener *AgentCollectionAgentAttributeUpdatedListener) SubscribeAll(ctx context.Context) error {
+	listener.reset()
+
 	collections, err := listener.agentCollectionRepository.GetAll(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get agent collections: %w", err)
