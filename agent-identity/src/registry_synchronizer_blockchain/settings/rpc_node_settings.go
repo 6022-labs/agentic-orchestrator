@@ -9,7 +9,7 @@ import (
 
 const RpcNodeSettingsKey = "rpc_node"
 
-// RpcNodeSettings holds the read timeout for http only; ws carries long-lived subscriptions.
+// RpcNodeSettings bounds http calls and the ws dial; ws reads stay unbounded, they carry long-lived subscriptions.
 type RpcNodeSettings struct {
 	WsUrl                   string `koanf:"ws_url"`
 	HttpUrl                 string `koanf:"http_url"`
