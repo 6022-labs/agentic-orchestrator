@@ -210,4 +210,39 @@ func TestWhenListeningToCollectionCreatedEvents(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("Given a previous run that left an error", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should listen without it", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListeningToCollectionCreatedEventsBeforeEach(t)
+
+			closed := make(chan struct{})
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionOpened(gomock.Any(), "CollectionCreated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionError(gomock.Any(), "CollectionCreated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionClosed(gomock.Any(), "CollectionCreated", testChainId).
+				Do(func(context.Context, string, uint64) { close(closed) })
+			assert.NoError(t, suite.sut.SubscribeAll(t.Context()))
+			suite.subscription.errors <- assert.AnError
+			<-closed
+			suite.subscriptionProvider.EXPECT().
+				StartCollectionCreatedSubscription(gomock.Any(), gomock.Any()).
+				Return(make(<-chan *abi.AgentCollectionsManagerCollectionCreated), newStubSubscription(), nil)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionOpened(gomock.Any(), "CollectionCreated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionClosed(gomock.Any(), "CollectionCreated", testChainId)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			assert.NoError(t, suite.sut.SubscribeAll(ctx))
+			cancel()
+
+			assert.NoError(t, suite.sut.Listen(ctx))
+		})
+	})
 }

@@ -51,7 +51,7 @@ func NewAgentCollectionsManagerCollectionCreatedListener(
 		blockEventsQueue:                                 blockEventsQueue,
 		agentCollectionsManagerEventSubscriptionProvider: agentCollectionsManagerEventSubscriptionProvider,
 
-		errCh: make(chan error, 8),
+		errCh: make(chan error, listenerErrorsBuffer),
 	}
 }
 
@@ -79,6 +79,9 @@ func (listener *AgentCollectionsManagerCollectionCreatedListener) Listen(ctx con
 }
 
 func (listener *AgentCollectionsManagerCollectionCreatedListener) SubscribeAll(ctx context.Context) error {
+	// An error the previous run left behind must not stop this one.
+	listener.errCh = make(chan error, listenerErrorsBuffer)
+
 	provider := listener.agentCollectionsManagerEventSubscriptionProvider
 	events, subscription, err := provider.StartCollectionCreatedSubscription(ctx,
 		[]common.Address{listener.agentCollectionsManagerSettings.SmartContractAddress},
