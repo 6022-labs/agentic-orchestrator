@@ -38,6 +38,17 @@ After editing the generated SQL file you must recompute the checksums so that At
 
 This command updates `atlas.sum` with the new file hashes.
 
+## After rebasing on main
+
+If `main` got a newer migration, move yours after it. Only do this if no environment has applied yours yet. From this folder:
+
+```bash
+atlas migrate hash --dir "file://."
+atlas migrate rebase <timestamp> --dir "file://."
+```
+
+`<timestamp>` is the one in your migration's file name. `rebase` gives the file a new timestamp and updates `atlas.sum`.
+
 ## Tools
 
 ### loader
