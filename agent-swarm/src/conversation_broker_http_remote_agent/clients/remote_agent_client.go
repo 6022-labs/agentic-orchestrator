@@ -16,6 +16,7 @@ import (
 
 	cb_errors "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_http_remote_agent/models"
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_http_remote_agent/settings"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
 )
@@ -24,9 +25,6 @@ const (
 	WELL_KNOWN_6022_PATH  = "/.well-known/6022"
 	PaymentRequiredHeader = "PAYMENT-REQUIRED"
 	wellKnown6022Protocol = "6022"
-
-	// Bounds what a hostile node can make us buffer and canonicalize.
-	maxWellKnownCardBytes = 1 << 20
 )
 
 // RemoteAgentClientInterface is pure transport
@@ -51,6 +49,7 @@ type RemoteAgentClient struct {
 	logger              *zap.Logger
 	httpClient          *http.Client
 	wellKnownHttpClient *http.Client
+	remoteAgentSettings *settings.RemoteAgentSettings
 }
 
 type NewRemoteAgentClientParams struct {
@@ -59,6 +58,7 @@ type NewRemoteAgentClientParams struct {
 	Logger              *zap.Logger
 	HttpClient          *http.Client `name:"agent-node-http-client"`
 	WellKnownHttpClient *http.Client `name:"agent-node-well-known-http-client"`
+	RemoteAgentSettings *settings.RemoteAgentSettings
 }
 
 func NewRemoteAgentClient(params NewRemoteAgentClientParams) *RemoteAgentClient {
@@ -66,6 +66,7 @@ func NewRemoteAgentClient(params NewRemoteAgentClientParams) *RemoteAgentClient 
 		logger:              params.Logger,
 		httpClient:          params.HttpClient,
 		wellKnownHttpClient: params.WellKnownHttpClient,
+		remoteAgentSettings: params.RemoteAgentSettings,
 	}
 }
 
@@ -86,12 +87,9 @@ func (client *RemoteAgentClient) GetWellKnownCard(
 	}
 	defer httpResponse.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(httpResponse.Body, maxWellKnownCardBytes+1))
+	body, err := io.ReadAll(client.cappedBody(httpResponse))
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to read 6022 card: %w", err)
-	}
-	if len(body) > maxWellKnownCardBytes {
-		return nil, nil, fmt.Errorf("6022 card exceeds %d bytes", maxWellKnownCardBytes)
+		return nil, nil, fmt.Errorf("failed to read 6022 card: %w", client.nameOversize(err))
 	}
 
 	if httpResponse.StatusCode != http.StatusOK {
@@ -182,8 +180,10 @@ func (client *RemoteAgentClient) post(
 		return cb_errors.NewPaymentRequiredError(ensDomain, httpResponse.Header.Get(PaymentRequiredHeader))
 	}
 
+	responseReader := client.cappedBody(httpResponse)
 	if httpResponse.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(httpResponse.Body)
+		// An unreadable error body must not hide the status.
+		body, _ := io.ReadAll(responseReader)
 
 		switch httpResponse.StatusCode {
 		case http.StatusTooManyRequests,
@@ -201,11 +201,24 @@ func (client *RemoteAgentClient) post(
 		return fmt.Errorf("unexpected status code: %d, response: %s", httpResponse.StatusCode, string(body))
 	}
 
-	if err := json.NewDecoder(httpResponse.Body).Decode(responseBody); err != nil {
-		return fmt.Errorf("failed to decode response: %w", err)
+	if err := json.NewDecoder(responseReader).Decode(responseBody); err != nil {
+		return fmt.Errorf("failed to decode response: %w", client.nameOversize(err))
 	}
 
 	return nil
+}
+
+func (client *RemoteAgentClient) cappedBody(httpResponse *http.Response) io.Reader {
+	return http.MaxBytesReader(nil, httpResponse.Body, client.remoteAgentSettings.MaxResponseBytes)
+}
+
+// nameOversize replaces the standard error, which blames the request body.
+func (client *RemoteAgentClient) nameOversize(err error) error {
+	var oversize *http.MaxBytesError
+	if errors.As(err, &oversize) {
+		return fmt.Errorf("response exceeds the %d byte limit", oversize.Limit)
+	}
+	return err
 }
 
 // retryAfter reads both forms, seconds and HTTP date; 0 when absent, invalid or past.

@@ -8,16 +8,20 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	cb_errors "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/errors"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_http_remote_agent/clients"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_http_remote_agent/models"
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_http_remote_agent/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
+
+const maxResponseBytes = 1 << 10
 
 type WhenCallingRemoteAgentTestingSuite struct {
 	sut    *clients.RemoteAgentClient
@@ -41,6 +45,7 @@ func WhenCallingRemoteAgentBeforeEach() *WhenCallingRemoteAgentTestingSuite {
 		Logger:              zap.NewNop(),
 		HttpClient:          http.DefaultClient,
 		WellKnownHttpClient: http.DefaultClient,
+		RemoteAgentSettings: &settings.RemoteAgentSettings{MaxResponseBytes: maxResponseBytes},
 	})
 
 	return suite
@@ -135,6 +140,28 @@ func TestWhenCallingRemoteAgent(t *testing.T) {
 			_, _, err := suite.sut.GetWellKnownCard(context.Background(), suite.server.URL)
 
 			assert.Error(t, err)
+		})
+	})
+
+	t.Run("Given the card body is larger than the response limit", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCallingRemoteAgentTestingSuite) {
+			suite.handler = func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"protocol":"6022","name":"` + strings.Repeat("a", maxResponseBytes) + `"}`))
+			}
+		}
+
+		t.Run("Should return a byte limit error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingRemoteAgentBeforeEach()
+			defer WhenCallingRemoteAgentAfterEach(suite)
+			initSuite(suite)
+
+			_, _, err := suite.sut.GetWellKnownCard(context.Background(), suite.server.URL)
+
+			assert.ErrorContains(t, err, "response exceeds the 1024 byte limit")
 		})
 	})
 
@@ -586,6 +613,95 @@ func TestWhenCallingRemoteAgent(t *testing.T) {
 			initSuite(suite)
 
 			assert.Greater(t, suite.retryAfter(t), time.Hour)
+		})
+	})
+
+	t.Run("Given the node answers 503 with a body larger than the response limit", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCallingRemoteAgentTestingSuite) {
+			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(strings.Repeat("a", maxResponseBytes+1)))
+			}
+		}
+
+		t.Run(
+			"Should return a RemoteAgentUnavailableError carrying the status and the start of the body",
+			func(t *testing.T) {
+				t.Parallel()
+
+				suite := WhenCallingRemoteAgentBeforeEach()
+				defer WhenCallingRemoteAgentAfterEach(suite)
+				initSuite(suite)
+
+				_, err := suite.sut.CreateResponse(context.Background(),
+					suite.server.URL,
+					"agent.eth",
+					&models.ExternalCreateResponseRequest{},
+					nil,
+				)
+
+				var unavailable *cb_errors.RemoteAgentUnavailableError
+				require.ErrorAs(t, err, &unavailable)
+				assert.Equal(t, http.StatusServiceUnavailable, unavailable.StatusCode)
+				assert.Equal(t, strings.Repeat("a", maxResponseBytes), unavailable.Body)
+			},
+		)
+	})
+
+	t.Run("Given the node sends more data after the response", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCallingRemoteAgentTestingSuite) {
+			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"id":"resp-1"}{"id":"resp-2"}`))
+			}
+		}
+
+		t.Run("Should decode the response", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingRemoteAgentBeforeEach()
+			defer WhenCallingRemoteAgentAfterEach(suite)
+			initSuite(suite)
+
+			response, err := suite.sut.CreateResponse(context.Background(),
+				suite.server.URL,
+				"agent.eth",
+				&models.ExternalCreateResponseRequest{},
+				nil,
+			)
+
+			require.NoError(t, err)
+			assert.Equal(t, "resp-1", response.Id)
+		})
+	})
+
+	t.Run("Given the response body is larger than the response limit", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenCallingRemoteAgentTestingSuite) {
+			suite.handler = func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"id":"` + strings.Repeat("a", maxResponseBytes) + `"}`))
+			}
+		}
+
+		t.Run("Should return a byte limit error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenCallingRemoteAgentBeforeEach()
+			defer WhenCallingRemoteAgentAfterEach(suite)
+			initSuite(suite)
+
+			_, err := suite.sut.CreateResponse(context.Background(),
+				suite.server.URL,
+				"agent.eth",
+				&models.ExternalCreateResponseRequest{},
+				nil,
+			)
+
+			assert.ErrorContains(t, err, "response exceeds the 1024 byte limit")
 		})
 	})
 }

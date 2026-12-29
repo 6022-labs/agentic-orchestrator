@@ -10,6 +10,7 @@ import (
 	"time"
 
 	cb_errors "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/errors"
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models/enums"
@@ -27,6 +28,7 @@ const facilitatorConcludeMarker = ":end:"
 
 type ConversationProcessor struct {
 	logger                          *zap.Logger
+	panicRecoverer                  *recovery.PanicRecoverer
 	brokerMetrics                   metrics_interfaces.BrokerMetricsInterface
 	brokerTracer                    traces_interfaces.BrokerTracerInterface
 	processingSettings              *settings.ProcessingSettings
@@ -51,6 +53,7 @@ type ConversationProcessor struct {
 
 func NewConversationProcessor(
 	logger *zap.Logger,
+	panicRecoverer *recovery.PanicRecoverer,
 	brokerMetrics metrics_interfaces.BrokerMetricsInterface,
 	brokerTracer traces_interfaces.BrokerTracerInterface,
 	processingSettings *settings.ProcessingSettings,
@@ -70,6 +73,7 @@ func NewConversationProcessor(
 ) *ConversationProcessor {
 	return &ConversationProcessor{
 		logger:                          logger,
+		panicRecoverer:                  panicRecoverer,
 		brokerMetrics:                   brokerMetrics,
 		brokerTracer:                    brokerTracer,
 		processingSettings:              processingSettings,
@@ -108,6 +112,16 @@ func (p *ConversationProcessor) ProcessConversation(
 		span.End()
 	}()
 
+	return p.panicRecoverer.Run("Turn", func() error {
+		return p.processTurn(ctx, participant, conversation)
+	}, p.processingLogFields(participant, conversation)...)
+}
+
+func (p *ConversationProcessor) processTurn(
+	ctx context.Context,
+	participant *models.Participant,
+	conversation *models.Conversation,
+) error {
 	logFields := p.processingLogFields(participant, conversation)
 
 	if p.shouldForceConcludeConversation(conversation) {

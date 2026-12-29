@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/repositories"
@@ -30,6 +31,7 @@ type ConversationProcessorDaemon struct {
 	slots chan struct{}
 
 	logger                 *zap.Logger
+	panicRecoverer         *recovery.PanicRecoverer
 	brokerMetrics          metrics_interfaces.BrokerMetricsInterface
 	processingSettings     *settings.ProcessingSettings
 	conversationProcessor  interfaces.ConversationProcessorInterface
@@ -41,6 +43,7 @@ type ConversationProcessorDaemon struct {
 
 func NewConversationProcessorDaemon(
 	logger *zap.Logger,
+	panicRecoverer *recovery.PanicRecoverer,
 	brokerMetrics metrics_interfaces.BrokerMetricsInterface,
 	processingSettings *settings.ProcessingSettings,
 	conversationProcessor interfaces.ConversationProcessorInterface,
@@ -52,6 +55,7 @@ func NewConversationProcessorDaemon(
 		slots: make(chan struct{}, max(processingSettings.MaxConcurrentParticipants, 1)),
 
 		logger:                 logger,
+		panicRecoverer:         panicRecoverer,
 		brokerMetrics:          brokerMetrics,
 		processingSettings:     processingSettings,
 		conversationProcessor:  conversationProcessor,
@@ -88,7 +92,10 @@ func (d *ConversationProcessorDaemon) Stop() {
 // Tick runs exactly one daemon tick synchronously. Exposed for unit tests
 // that want to drive the loop without spawning the ticker.
 func (d *ConversationProcessorDaemon) Tick(ctx context.Context) {
-	d.processNextParticipant(ctx)
+	_ = d.panicRecoverer.Run("Daemon tick", func() error {
+		d.processNextParticipant(ctx)
+		return nil
+	})
 }
 
 // WaitForInFlight blocks until every goroutine spawned by Tick/Start has
@@ -110,7 +117,7 @@ func (d *ConversationProcessorDaemon) runLoop(ctx context.Context) {
 		case <-ticker.C:
 			// select picks at random when Stop and a tick are both ready; a stopped daemon never ticks again.
 			if ctx.Err() == nil {
-				d.processNextParticipant(ctx)
+				d.Tick(ctx)
 			}
 		}
 	}
@@ -125,6 +132,13 @@ func (d *ConversationProcessorDaemon) processNextParticipant(ctx context.Context
 		return
 	}
 
+	processing := false
+	defer func() {
+		if !processing {
+			<-d.slots
+		}
+	}()
+
 	// The database starts the lease when it runs the claim, so the local clock starts it no later.
 	claimedAt := time.Now()
 	participant, err := d.participantRepository.ClaimNextAgentToProcess(ctx,
@@ -132,13 +146,11 @@ func (d *ConversationProcessorDaemon) processNextParticipant(ctx context.Context
 		d.processingSettings.LeaseDuration,
 	)
 	if err != nil {
-		<-d.slots
 		d.logger.Error("Failed to claim next participant to process", zap.Error(err))
 		d.brokerMetrics.RecordDaemonTick(ctx, metrics_interfaces.DaemonTickOutcomeFailed)
 		return
 	}
 	if participant == nil {
-		<-d.slots
 		d.logger.Debug("No participants to process at the moment")
 		d.brokerMetrics.RecordDaemonTick(ctx, metrics_interfaces.DaemonTickOutcomeIdle)
 		return
@@ -146,8 +158,15 @@ func (d *ConversationProcessorDaemon) processNextParticipant(ctx context.Context
 
 	d.brokerMetrics.RecordDaemonTick(ctx, metrics_interfaces.DaemonTickOutcomeProcessed)
 
-	d.processingWg.Add(1)
-	go d.processConversationsForParticipant(ctx, participant, claimedAt)
+	processing = true
+	d.processingWg.Go(func() {
+		defer func() { <-d.slots }()
+
+		_ = d.panicRecoverer.Run("Participant processing", func() error {
+			d.processConversationsForParticipant(ctx, participant, claimedAt)
+			return nil
+		}, d.participantLogFields(participant)...)
+	})
 }
 
 func (d *ConversationProcessorDaemon) processConversationsForParticipant(
@@ -155,8 +174,6 @@ func (d *ConversationProcessorDaemon) processConversationsForParticipant(
 	participant *models.Participant,
 	claimedAt time.Time,
 ) {
-	defer d.processingWg.Done()
-	defer func() { <-d.slots }()
 	defer func() {
 		// Stop cancels ctx; the release must still reach the database or the participant waits for its lease to expire.
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), participantReleaseTimeout)
@@ -175,7 +192,16 @@ func (d *ConversationProcessorDaemon) processConversationsForParticipant(
 	defer stopLease()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	leaseWg.Go(func() { d.keepLease(leaseCtx, cancel, participant, claimedAt) })
+	leaseWg.Go(func() {
+		err := d.panicRecoverer.Run("Lease renewal", func() error {
+			d.keepLease(leaseCtx, cancel, participant, claimedAt)
+			return nil
+		}, d.participantLogFields(participant)...)
+		if err != nil {
+			// Nothing renews the lease anymore, so another replica may claim the participant.
+			cancel()
+		}
+	})
 
 	role, err := d.participantRoleResolver.Resolve(ctx, participant)
 	if err != nil {

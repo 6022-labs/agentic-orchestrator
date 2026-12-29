@@ -20,6 +20,7 @@ func TestWhenLoadingRemoteAgentSettings(t *testing.T) {
 		_ = k.Load(confmap.Provider(map[string]any{
 			"remote_agent.request_timeout_seconds":            uint64(60),
 			"remote_agent.well_known_request_timeout_seconds": uint64(5),
+			"remote_agent.max_response_bytes":                 int64(2048),
 		}, "."), nil)
 
 		t.Run("Should load them", func(t *testing.T) {
@@ -30,6 +31,22 @@ func TestWhenLoadingRemoteAgentSettings(t *testing.T) {
 			assert.NotNil(t, settings)
 			assert.Equal(t, uint64(60), settings.RequestTimeoutSeconds)
 			assert.Equal(t, uint64(5), settings.WellKnownRequestTimeoutSeconds)
+			assert.Equal(t, int64(2048), settings.MaxResponseBytes)
+		})
+	})
+
+	t.Run("Given max response bytes is zero", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{"remote_agent.max_response_bytes": int64(0)}, "."), nil)
+
+		t.Run("Should fall back to the default", func(t *testing.T) {
+			t.Parallel()
+
+			settings := remote_agent_settings.NewRemoteAgentSettings(zap.NewNop(), k)
+
+			assert.Equal(t, int64(1<<20), settings.MaxResponseBytes)
 		})
 	})
 
@@ -46,6 +63,7 @@ func TestWhenLoadingRemoteAgentSettings(t *testing.T) {
 			assert.NotNil(t, settings)
 			assert.Equal(t, uint64(120), settings.RequestTimeoutSeconds)
 			assert.Equal(t, uint64(10), settings.WellKnownRequestTimeoutSeconds)
+			assert.Equal(t, int64(1<<20), settings.MaxResponseBytes)
 		})
 	})
 }

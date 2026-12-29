@@ -8,6 +8,7 @@ import (
 	"time"
 
 	cb_errors "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/errors"
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models/enums"
@@ -98,6 +99,7 @@ func WhenProcessingConversationBeforeEach(t *testing.T) *WhenProcessingConversat
 
 	sut := services.NewConversationProcessor(
 		zap.NewNop(),
+		recovery.NewPanicRecoverer(zap.NewNop()),
 		mockBrokerMetrics,
 		mockBrokerTracer,
 		processingSettings,
@@ -179,6 +181,35 @@ func TestWhenProcessingConversation(t *testing.T) {
 			err := suite.sut.ProcessConversation(context.Background(), participant, conversation)
 
 			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given the turn panics", func(t *testing.T) {
+		t.Parallel()
+
+		participant := model_builders.NewAgentParticipantBuilder().Build()
+		conversation := model_builders.NewConversationBuilder().Build()
+		conversation.CreatedAt = time.Now()
+
+		initSuite := func(suite *WhenProcessingConversationTestingSuite) {
+			suite.mockParticipantRoleResolver.EXPECT().
+				Resolve(gomock.Any(), participant).
+				Do(func(context.Context, *models.Participant) { panic("boom") }).
+				Times(1)
+		}
+
+		t.Run("Should record a failed turn and return an error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingConversationBeforeEach(t)
+			initSuite(suite)
+
+			suite.mockBrokerMetrics.EXPECT().
+				RecordTurn(gomock.Any(), metrics_interfaces.TurnOutcomeFailed, gomock.Any())
+
+			err := suite.sut.ProcessConversation(context.Background(), participant, conversation)
+
+			assert.ErrorContains(t, err, "panicked")
 		})
 	})
 

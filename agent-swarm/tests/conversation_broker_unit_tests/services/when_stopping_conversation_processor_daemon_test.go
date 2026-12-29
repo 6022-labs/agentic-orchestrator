@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models/enums"
@@ -47,6 +48,7 @@ func WhenStoppingConversationProcessorDaemonBeforeEach(
 		mockBrokerMetrics: mockBrokerMetrics,
 		sut: services.NewConversationProcessorDaemon(
 			zap.NewNop(),
+			recovery.NewPanicRecoverer(zap.NewNop()),
 			mockBrokerMetrics,
 			&settings.ProcessingSettings{
 				ParticipantProcessingInterval: 20,

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/models"
@@ -24,7 +25,8 @@ const (
 )
 
 type BlockEventsProcessor struct {
-	logger *zap.Logger
+	logger         *zap.Logger
+	panicRecoverer *recovery.PanicRecoverer
 
 	syncMetrics metrics_interfaces.SyncMetricsInterface
 	syncTracer  traces_interfaces.SyncTracerInterface
@@ -50,7 +52,8 @@ type BlockEventsProcessor struct {
 type NewBlockEventsProcessorParams struct {
 	dig.In
 
-	Logger *zap.Logger
+	Logger         *zap.Logger
+	PanicRecoverer *recovery.PanicRecoverer
 
 	SyncMetrics metrics_interfaces.SyncMetricsInterface
 	SyncTracer  traces_interfaces.SyncTracerInterface
@@ -76,7 +79,8 @@ func NewBlockEventsProcessor(
 	params NewBlockEventsProcessorParams,
 ) *BlockEventsProcessor {
 	return &BlockEventsProcessor{
-		logger: params.Logger,
+		logger:         params.Logger,
+		panicRecoverer: params.PanicRecoverer,
 
 		syncMetrics: params.SyncMetrics,
 		syncTracer:  params.SyncTracer,
@@ -116,6 +120,19 @@ func (p *BlockEventsProcessor) ProcessBlock(
 		span.End()
 	}()
 
+	if err := p.panicRecoverer.Run("Block processing", func() error {
+		return p.processBlock(ctx, blockNumber, item)
+	}, zap.Uint64("blockNumber", blockNumber)); err != nil {
+		return fmt.Errorf("block %d: %w", blockNumber, err)
+	}
+	return nil
+}
+
+func (p *BlockEventsProcessor) processBlock(
+	ctx context.Context,
+	blockNumber uint64,
+	item *interfaces.QueueItem,
+) error {
 	p.logger.Info(
 		"Processing block events",
 		zap.Uint64("blockNumber", blockNumber),
@@ -224,7 +241,7 @@ func (p *BlockEventsProcessor) ProcessBlock(
 		return nil
 	}
 
-	if err = retry.New(
+	if err := retry.New(
 		retry.Attempts(blockEventsRetryAttempts),
 		retry.Delay(blockEventsRetryDelay),
 		retry.DelayType(retry.FixedDelay),
@@ -232,7 +249,7 @@ func (p *BlockEventsProcessor) ProcessBlock(
 	).Do(
 		operation,
 	); err != nil {
-		return fmt.Errorf("block %d: failed to process block events: %w", blockNumber, err)
+		return fmt.Errorf("failed to process block events: %w", err)
 	}
 
 	for _, handler := range p.onBlockProcessedHandlers {

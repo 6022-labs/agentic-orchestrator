@@ -56,6 +56,7 @@ type registerRoutesParams struct {
 	CorsSettings                      *gateway_settings.CorsSettings
 	AuthenticationMandatoryMiddleware *middlewares.AuthenticationMandatoryMiddleware
 	RequestMetrics                    *mvc_middlewares.ApiRequestMetricsMiddleware
+	PanicRecovery                     *mvc_middlewares.PanicRecoveryMiddleware
 	Controllers                       []orchestrator_mvc.ControllerInterface         `group:"controllers"`
 	AuthInjectionMiddlewares          []middlewares.AuthInjectionMiddlewareInterface `group:"auth-injection-middlewares"`
 }
@@ -74,6 +75,7 @@ func registerRoutes(p registerRoutesParams) {
 	p.App.Use(fiberzap.New(fiberzap.Config{
 		Logger: p.Logger,
 	}))
+	p.App.Use(p.PanicRecovery.Handle)
 
 	p.App.Use(limiter.New(limiter.Config{
 		Max:        p.RateLimitSettings.RequestsPerSecond,
