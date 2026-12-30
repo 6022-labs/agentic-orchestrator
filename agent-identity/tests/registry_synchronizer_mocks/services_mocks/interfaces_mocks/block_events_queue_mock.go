@@ -182,6 +182,18 @@ func (mr *MockBlockEventsQueueInterfaceMockRecorder) AddAgentCollectionsManagerC
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddAgentCollectionsManagerCollectionCreatedEvents", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).AddAgentCollectionsManagerCollectionCreatedEvents), ctx, blockNumber, events)
 }
 
+// ClearDequeueCeiling mocks base method.
+func (m *MockBlockEventsQueueInterface) ClearDequeueCeiling() {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "ClearDequeueCeiling")
+}
+
+// ClearDequeueCeiling indicates an expected call of ClearDequeueCeiling.
+func (mr *MockBlockEventsQueueInterfaceMockRecorder) ClearDequeueCeiling() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearDequeueCeiling", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).ClearDequeueCeiling))
+}
+
 // Dequeue mocks base method.
 func (m *MockBlockEventsQueueInterface) Dequeue(ctx context.Context) (uint64, *interfaces.QueueItem) {
 	m.ctrl.T.Helper()
@@ -195,4 +207,30 @@ func (m *MockBlockEventsQueueInterface) Dequeue(ctx context.Context) (uint64, *i
 func (mr *MockBlockEventsQueueInterfaceMockRecorder) Dequeue(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Dequeue", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).Dequeue), ctx)
+}
+
+// IsDequeuedUpTo mocks base method.
+func (m *MockBlockEventsQueueInterface) IsDequeuedUpTo(blockNumber uint64) bool {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsDequeuedUpTo", blockNumber)
+	ret0, _ := ret[0].(bool)
+	return ret0
+}
+
+// IsDequeuedUpTo indicates an expected call of IsDequeuedUpTo.
+func (mr *MockBlockEventsQueueInterfaceMockRecorder) IsDequeuedUpTo(blockNumber any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsDequeuedUpTo", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).IsDequeuedUpTo), blockNumber)
+}
+
+// RaiseDequeueCeiling mocks base method.
+func (m *MockBlockEventsQueueInterface) RaiseDequeueCeiling(blockNumber uint64) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "RaiseDequeueCeiling", blockNumber)
+}
+
+// RaiseDequeueCeiling indicates an expected call of RaiseDequeueCeiling.
+func (mr *MockBlockEventsQueueInterfaceMockRecorder) RaiseDequeueCeiling(blockNumber any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RaiseDequeueCeiling", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).RaiseDequeueCeiling), blockNumber)
 }

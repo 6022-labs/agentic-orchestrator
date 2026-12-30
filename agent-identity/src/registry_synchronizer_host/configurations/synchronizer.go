@@ -56,19 +56,28 @@ func (app *Synchronizer) Start(ctx context.Context) error {
 		}(listener)
 	}
 
-	err := app.blockEventsGapEnqueuer.EnqueueGapSinceCheckpoint(ctx)
-	if err != nil {
-		app.logger.Error("Error syncing", zap.Error(err))
-		return err
-	}
-
 	app.blockEventsDequeueDaemon.Start(ctx)
 	defer app.blockEventsDequeueDaemon.Stop()
 
-	select {
-	case <-ctx.Done():
-		return nil
-	case err := <-app.blockEventsDequeueDaemon.Failed():
-		return err
+	gapCtx, cancelGap := context.WithCancel(ctx)
+	defer cancelGap()
+
+	gapEnqueued := make(chan error, 1)
+	go func() {
+		gapEnqueued <- app.blockEventsGapEnqueuer.EnqueueGapSinceCheckpoint(gapCtx)
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case err := <-app.blockEventsDequeueDaemon.Failed():
+			return err
+		case err := <-gapEnqueued:
+			if err != nil && ctx.Err() == nil {
+				app.logger.Error("Error syncing", zap.Error(err))
+				return err
+			}
+		}
 	}
 }

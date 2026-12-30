@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"math"
 	"slices"
 	"sort"
 	"sync"
@@ -27,6 +28,7 @@ type BlockEventsQueue struct {
 	pendingBlocks        map[uint64]*queueEntry
 	latestCompletedBlock uint64
 	latestBlockSeen      uint64
+	dequeueCeiling       uint64
 	timer                *time.Timer
 }
 
@@ -232,7 +234,7 @@ func (s *BlockEventsQueue) Dequeue(ctx context.Context) (uint64, *interfaces.Que
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if len(s.readyList) == 0 {
+	if len(s.readyList) == 0 || s.readyList[0] > s.dequeueCeiling {
 		return 0, nil
 	}
 
@@ -246,6 +248,32 @@ func (s *BlockEventsQueue) Dequeue(ctx context.Context) (uint64, *interfaces.Que
 	s.recordQueueState(ctx)
 
 	return blockNumber, entry.data
+}
+
+func (s *BlockEventsQueue) IsDequeuedUpTo(blockNumber uint64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for queuedBlock := range s.entries {
+		if queuedBlock <= blockNumber {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *BlockEventsQueue) RaiseDequeueCeiling(blockNumber uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.dequeueCeiling = max(s.dequeueCeiling, blockNumber)
+}
+
+func (s *BlockEventsQueue) ClearDequeueCeiling() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.dequeueCeiling = math.MaxUint64
 }
 
 func (s *BlockEventsQueue) ensureEntry(blockNumber uint64) *queueEntry {

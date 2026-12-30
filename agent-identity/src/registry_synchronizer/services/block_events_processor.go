@@ -3,19 +3,16 @@ package services
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/metrics/interfaces"
-	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/repositories"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
 	traces_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/traces/interfaces"
 	"github.com/avast/retry-go/v5"
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/google/uuid"
 	"github.com/samber/lo"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
@@ -33,7 +30,6 @@ type BlockEventsProcessor struct {
 	syncMetrics metrics_interfaces.SyncMetricsInterface
 	syncTracer  traces_interfaces.SyncTracerInterface
 
-	syncCheckpointMu         sync.Mutex
 	syncCheckpointRepository repositories.SyncCheckpointRepositoryInterface
 
 	agentCollectionV1MintedHandler                interfaces.MintedEventHandlerInterface
@@ -247,8 +243,12 @@ func (p *BlockEventsProcessor) processBlock(
 		if len(item.AgentCollectionsManagerCollectionCreatedEvents) > 0 && blockNumber > 0 {
 			checkpointBlock--
 		}
-		if err := p.saveOrUpdateSyncCheckpoint(ctx, checkpointBlock); err != nil {
-			return err
+		advanced, err := p.syncCheckpointRepository.Advance(ctx, checkpointBlock)
+		if err != nil {
+			return fmt.Errorf("failed to advance sync checkpoint to block %d: %w", checkpointBlock, err)
+		}
+		if advanced {
+			p.syncMetrics.RecordCheckpoint(ctx, checkpointBlock)
 		}
 
 		return nil
@@ -304,36 +304,6 @@ func (p *BlockEventsProcessor) enqueueNewCollectionsGap(
 		return fmt.Errorf("failed to enqueue the new collections gap: %w", err)
 	}
 
-	return nil
-}
-
-func (p *BlockEventsProcessor) saveOrUpdateSyncCheckpoint(ctx context.Context, blockNumber uint64) error {
-	p.syncCheckpointMu.Lock()
-	defer p.syncCheckpointMu.Unlock()
-
-	checkpoint, err := p.syncCheckpointRepository.Get(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get sync checkpoint: %w", err)
-	}
-
-	if checkpoint == nil {
-		newCheckpoint := &models.SyncCheckpoint{ID: uuid.New(), Block: blockNumber}
-		if _, err := p.syncCheckpointRepository.Save(ctx, newCheckpoint); err != nil {
-			return fmt.Errorf("failed to create sync checkpoint at block %d: %w", blockNumber, err)
-		}
-		p.syncMetrics.RecordCheckpoint(ctx, blockNumber)
-		return nil
-	}
-
-	if blockNumber <= checkpoint.Block {
-		return nil
-	}
-
-	checkpoint.Block = blockNumber
-	if _, err := p.syncCheckpointRepository.Save(ctx, checkpoint); err != nil {
-		return fmt.Errorf("failed to update sync checkpoint at block %d: %w", blockNumber, err)
-	}
-	p.syncMetrics.RecordCheckpoint(ctx, blockNumber)
 	return nil
 }
 

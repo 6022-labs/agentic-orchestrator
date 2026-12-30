@@ -94,6 +94,7 @@ func (b *BlockEventsGapEnqueuer) EnqueueGapSinceCheckpoint(ctx context.Context) 
 
 	if toBlock < minimumBlockToStartFrom {
 		b.syncMetrics.RecordBackfilledBlocks(ctx, 0)
+		b.blockEventsQueue.ClearDequeueCeiling()
 		return nil
 	}
 
@@ -104,15 +105,28 @@ func (b *BlockEventsGapEnqueuer) EnqueueGapSinceCheckpoint(ctx context.Context) 
 
 	b.nextBlockAfterGap.Store(toBlock + 1)
 
-	// Not persisted until dequeued, so carried across windows.
+	// A dequeued block may not be persisted yet, so carried across windows.
 	knownCollections, err := b.loadKnownCollections(ctx)
 	if err != nil {
 		return err
 	}
 
-	return b.enqueueByWindow(ctx, minimumBlockToStartFrom, toBlock, func(from, to uint64) (int64, error) {
-		return b.enqueueGapWindow(ctx, from, to, knownCollections)
-	})
+	if err := b.enqueueByWindow(ctx, minimumBlockToStartFrom, toBlock, func(from, to uint64) (int64, error) {
+		enqueuedBlocks, err := b.enqueueGapWindow(ctx, from, to, knownCollections)
+		if err != nil {
+			return 0, err
+		}
+
+		b.blockEventsQueue.RaiseDequeueCeiling(to)
+
+		return enqueuedBlocks, b.waitUntilDequeued(ctx, to)
+	}); err != nil {
+		return err
+	}
+
+	b.blockEventsQueue.ClearDequeueCeiling()
+
+	return nil
 }
 
 func (b *BlockEventsGapEnqueuer) EnqueueCollectionsGapSince(
@@ -174,6 +188,21 @@ func (b *BlockEventsGapEnqueuer) waitForBlock(ctx context.Context, block uint64)
 
 		return *currentBlock, nil
 	})
+}
+
+func (b *BlockEventsGapEnqueuer) waitUntilDequeued(ctx context.Context, block uint64) error {
+	ticker := time.NewTicker(b.syncSettings.BlockEventsPollInterval)
+	defer ticker.Stop()
+
+	for !b.blockEventsQueue.IsDequeuedUpTo(block) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+
+	return nil
 }
 
 func (b *BlockEventsGapEnqueuer) enqueueByWindow(

@@ -215,6 +215,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 
 		initSuite := func(suite *WhenEnqueuingCollectionsGapTestingSuite) {
 			suite.expectHeadAndCheckpoint(109)
+			suite.expectWindowsDequeued(109)
 			suite.mockAgentCollectionRepository.EXPECT().GetAll(gomock.Any()).Return(nil, nil).Times(1)
 			suite.mockAgentCollectionsManagerBlockchainRequester.EXPECT().
 				GetAgentCollectionsManagerCollectionCreatedEvent(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -251,6 +252,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 
 		initSuite := func(suite *WhenEnqueuingCollectionsGapTestingSuite) {
 			suite.expectHeadAndCheckpoint(109)
+			suite.expectWindowsDequeued(109)
 			suite.mockAgentCollectionRepository.EXPECT().GetAll(gomock.Any()).Return(nil, nil).Times(1)
 			suite.mockAgentCollectionsManagerBlockchainRequester.EXPECT().
 				GetAgentCollectionsManagerCollectionCreatedEvent(gomock.Any(), gomock.Any(), gomock.Any()).
