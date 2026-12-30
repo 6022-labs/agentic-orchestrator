@@ -5,6 +5,7 @@ import (
 
 	"fmt"
 
+	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge/models"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge/repositories"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge_external/services/interfaces"
@@ -13,6 +14,7 @@ import (
 
 type SlackChannelSynchronizer struct {
 	logger                 *zap.Logger
+	panicRecoverer         *recovery.PanicRecoverer
 	slackChannelRequester  interfaces.SlackChannelRequesterInterface
 	slackChannelRepository repositories.SlackChannelRepositoryInterface
 	slackUserRepository    repositories.SlackUserRepositoryInterface
@@ -21,6 +23,7 @@ type SlackChannelSynchronizer struct {
 
 func NewSlackChannelSynchronizer(
 	logger *zap.Logger,
+	panicRecoverer *recovery.PanicRecoverer,
 	slackChannelRequester interfaces.SlackChannelRequesterInterface,
 	slackChannelRepository repositories.SlackChannelRepositoryInterface,
 	slackUserRepository repositories.SlackUserRepositoryInterface,
@@ -28,6 +31,7 @@ func NewSlackChannelSynchronizer(
 ) *SlackChannelSynchronizer {
 	return &SlackChannelSynchronizer{
 		logger:                 logger,
+		panicRecoverer:         panicRecoverer,
 		slackChannelRequester:  slackChannelRequester,
 		slackChannelRepository: slackChannelRepository,
 		slackUserRepository:    slackUserRepository,
@@ -108,7 +112,12 @@ func (s *SlackChannelSynchronizer) reconcileMembership(ctx context.Context, chan
 			continue
 		}
 
-		go s.syncUnknownMember(ctx, channelId, userId)
+		go func() {
+			_ = s.panicRecoverer.Run("Syncing unknown slack user", func() error {
+				s.syncUnknownMember(ctx, channelId, userId)
+				return nil
+			}, zap.String("channelId", channelId), zap.String("userId", userId))
+		}()
 	}
 
 	return nil

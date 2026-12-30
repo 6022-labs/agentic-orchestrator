@@ -1,6 +1,7 @@
 package configurations
 
 import (
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/common/recovery"
 	registry_configurations "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry/configurations"
 	registry_common_configurations "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/configurations"
 	registry_common_db_configurations "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common_db/configurations"
@@ -18,6 +19,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	container.Provide(func() *koanf.Koanf {
 		return config
 	})
+	container.Provide(recovery.NewPanicRecoverer)
 
 	registry_configurations.AddRegistryConfiguration(container)
 	registry_mvc_configurations.AddRegistryMvcConfiguration(container)

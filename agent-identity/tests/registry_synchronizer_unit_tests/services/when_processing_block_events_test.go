@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	sync_metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/models"
@@ -79,6 +80,7 @@ func WhenProcessingBlockEventsBeforeEach(t *testing.T) *WhenProcessingBlockEvent
 	sut := services.NewBlockEventsProcessor(
 		services.NewBlockEventsProcessorParams{
 			Logger:                           zap.NewNop(),
+			PanicRecoverer:                   recovery.NewPanicRecoverer(zap.NewNop()),
 			SyncMetrics:                      syncMetricsMock,
 			SyncTracer:                       syncTracerMock,
 			SyncCheckpointRepository:         syncCheckpointRepositoryMock,
@@ -125,6 +127,32 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 			},
 		}
 	}
+
+	t.Run("Given processing an event panics", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
+			suite.collectionCreatedEventHandlerMock.EXPECT().
+				Handle(gomock.Any(), gomock.Any()).
+				Do(func(context.Context, *abi.AgentCollectionsManagerCollectionCreated) { panic("boom") }).
+				Times(1)
+		}
+
+		t.Run("Should record a failed block and return an error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingBlockEventsBeforeEach(t)
+			initSuite(suite)
+
+			suite.syncMetricsMock.EXPECT().
+				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeFailed, gomock.Any())
+
+			err := suite.sut.ProcessBlock(context.Background(), 42, newQueueItem())
+
+			assert.ErrorContains(t, err, "block 42")
+			assert.ErrorContains(t, err, "panicked")
+		})
+	})
 
 	t.Run("Given processing block events fails once then succeeds on retry", func(t *testing.T) {
 		t.Parallel()

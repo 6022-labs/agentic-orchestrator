@@ -22,6 +22,10 @@ func AddSlackBridgeExternalMvcConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	if err := container.Provide(mvc_middlewares.NewPanicRecoveryMiddleware); err != nil {
+		panic(err)
+	}
+
 	if err := container.Provide(mvc.NewErrorWriter); err != nil {
 		panic(err)
 	}

@@ -41,6 +41,7 @@ type useRestApiParams struct {
 	App                      *fiber.App
 	Logger                   *zap.Logger
 	RequestMetrics           *mvc_middlewares.ApiRequestMetricsMiddleware
+	PanicRecovery            *mvc_middlewares.PanicRecoveryMiddleware
 	SlackSignatureMiddleware *middlewares.SlackSignatureMiddleware
 	Controllers              []slack_bridge_external_mvc.ControllerInterface `group:"controllers"`
 }
@@ -58,6 +59,7 @@ func useRestApi(p useRestApiParams) {
 	p.App.Use(fiberzap.New(fiberzap.Config{
 		Logger: p.Logger,
 	}))
+	p.App.Use(p.PanicRecovery.Handle)
 
 	p.App.Use(p.SlackSignatureMiddleware.Handle)
 

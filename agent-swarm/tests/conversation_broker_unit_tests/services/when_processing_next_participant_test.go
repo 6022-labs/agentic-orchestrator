@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/models/enums"
@@ -58,6 +59,7 @@ func WhenProcessingNextParticipantBeforeEach(
 
 	sut := services.NewConversationProcessorDaemon(
 		zap.NewNop(),
+		recovery.NewPanicRecoverer(zap.NewNop()),
 		mockBrokerMetrics,
 		processingSettings,
 		mockConversationProcessor,
@@ -103,6 +105,36 @@ func TestWhenProcessingNextParticipant(t *testing.T) {
 				RecordDaemonTick(gomock.Any(), metrics_interfaces.DaemonTickOutcomeIdle)
 
 			suite.sut.Tick(context.Background())
+		})
+	})
+
+	t.Run("Given processing the participant panics", func(t *testing.T) {
+		t.Parallel()
+
+		participant := model_builders.NewAgentParticipantBuilder().Build()
+
+		initSuite := func(suite *WhenProcessingNextParticipantTestingSuite) {
+			suite.mockParticipantRepository.EXPECT().
+				ClaimNextAgentToProcess(gomock.Any(), uint64(20), time.Minute).
+				Return(participant, nil).
+				Times(1)
+			suite.mockParticipantRoleResolver.EXPECT().
+				Resolve(gomock.Any(), participant).
+				Do(func(context.Context, *models.Participant) { panic("boom") }).
+				Times(1)
+			suite.mockBrokerMetrics.EXPECT().
+				RecordDaemonTick(gomock.Any(), metrics_interfaces.DaemonTickOutcomeProcessed)
+		}
+
+		t.Run("Should still release the participant cleanly", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingNextParticipantBeforeEach(t, time.Minute)
+			initSuite(suite)
+			suite.mockParticipantRepository.EXPECT().ReleaseLease(gomock.Any(), participant).Return(nil).Times(1)
+
+			suite.sut.Tick(context.Background())
+			suite.sut.WaitForInFlight()
 		})
 	})
 
@@ -307,6 +339,20 @@ func TestWhenProcessingNextParticipant(t *testing.T) {
 			suite.sut.Tick(context.Background())
 			suite.sut.WaitForInFlight()
 		})
+
+		t.Run("Should cancel it once a renewal panics", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingNextParticipantBeforeEach(t, leaseDuration)
+			initSuite(suite, untilCancelled)
+			suite.mockParticipantRepository.EXPECT().
+				RenewLease(gomock.Any(), participant, leaseDuration).
+				Do(func(context.Context, *models.Participant, time.Duration) { panic("boom") }).
+				Times(1)
+
+			suite.sut.Tick(context.Background())
+			suite.sut.WaitForInFlight()
+		})
 	})
 
 	t.Run("Given as many participants in flight as allowed", func(t *testing.T) {
@@ -376,6 +422,30 @@ func TestWhenProcessingNextParticipant(t *testing.T) {
 				Times(2)
 
 			for range 3 {
+				suite.sut.Tick(context.Background())
+			}
+		})
+	})
+
+	t.Run("Given claiming a participant panics", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should free its slot", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingNextParticipantBeforeEach(t, time.Minute)
+			gomock.InOrder(
+				suite.mockParticipantRepository.EXPECT().
+					ClaimNextAgentToProcess(gomock.Any(), gomock.Any(), gomock.Any()).
+					Do(func(context.Context, uint64, time.Duration) { panic("boom") }),
+				suite.mockParticipantRepository.EXPECT().
+					ClaimNextAgentToProcess(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, nil),
+			)
+			suite.mockBrokerMetrics.EXPECT().
+				RecordDaemonTick(gomock.Any(), metrics_interfaces.DaemonTickOutcomeIdle)
+
+			for range 2 {
 				suite.sut.Tick(context.Background())
 			}
 		})

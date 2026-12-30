@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"testing"
+	"testing/synctest"
 
+	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge/models"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge_external/services"
 	"github.com/6022-labs/agentic-orchestrator/channels-and-integrations/slack-bridge/src/slack_bridge_external/services/interfaces"
@@ -35,6 +37,7 @@ func WhenSynchronizingSlackChannelBeforeEach(t *testing.T) *WhenSynchronizingSla
 
 	sut := services.NewSlackChannelSynchronizer(
 		zap.NewNop(),
+		recovery.NewPanicRecoverer(zap.NewNop()),
 		mockSlackChannelRequester,
 		mockSlackChannelRepository,
 		mockSlackUserRepository,
@@ -211,6 +214,44 @@ func TestWhenSynchronizingSlackChannel(t *testing.T) {
 
 			_, err := suite.sut.Sync(context.Background(), channelId)
 			assert.NoError(t, err)
+		})
+	})
+
+	t.Run("Given syncing an unknown member panics", func(t *testing.T) {
+		t.Parallel()
+
+		channelId := "C-target"
+		userIds := []string{"U1", "U2"}
+
+		initSuite := func(suite *WhenSynchronizingSlackChannelTestingSuite) {
+			slackChannel := model_builders.NewSlackChannelBuilder().WithId(channelId).Build()
+			suite.mockSlackChannelRepository.EXPECT().GetById(gomock.Any(), channelId).Return(slackChannel, nil)
+			suite.mockSlackChannelRequester.EXPECT().
+				GetChannelInformation(gomock.Any(), channelId).
+				Return(&interfaces.ChannelInformation{IsMember: true, Id: channelId, UserIds: userIds}, nil)
+			suite.mockSlackChannelRepository.EXPECT().Save(gomock.Any(), gomock.Any()).Return(slackChannel, nil)
+			suite.mockSlackUserRepository.EXPECT().ListByIds(gomock.Any(), userIds).Return(nil, nil)
+
+			u2 := model_builders.NewSlackUserBuilder().WithId("U2").Build()
+			suite.mockSlackUserSynchronizer.EXPECT().
+				Sync(gomock.Any(), "U1").
+				Do(func(context.Context, string) { panic("boom") }).
+				Times(1)
+			suite.mockSlackUserSynchronizer.EXPECT().Sync(gomock.Any(), "U2").Return(u2, nil).Times(1)
+		}
+
+		t.Run("Should still attach the other members", func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				suite := WhenSynchronizingSlackChannelBeforeEach(t)
+				initSuite(suite)
+				suite.mockSlackChannelRepository.EXPECT().AddUser(gomock.Any(), channelId, "U2").Return(nil).Times(1)
+
+				_, err := suite.sut.Sync(context.Background(), channelId)
+				synctest.Wait()
+
+				assert.NoError(t, err)
+			})
 		})
 	})
 }

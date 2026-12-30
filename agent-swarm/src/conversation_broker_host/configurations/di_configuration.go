@@ -1,6 +1,7 @@
 package configurations
 
 import (
+	"github.com/6022-labs/agentic-orchestrator/agent-swarm/src/common/recovery"
 	conversation_broker_configuration "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker/configurations"
 	conversation_broker_blockchain_configuration "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_blockchain/configurations"
 	conversation_broker_db_configuration "github.com/6022-labs/agentic-orchestrator/agent-swarm/src/conversation_broker_db/configurations"
@@ -22,6 +23,7 @@ func ConfigureDI(config *koanf.Koanf) *dig.Container {
 	container.Provide(func() *koanf.Koanf {
 		return config
 	})
+	container.Provide(recovery.NewPanicRecoverer)
 
 	conversation_broker_configuration.AddConversationBrokerConfiguration(container)
 	conversation_broker_blockchain_configuration.AddConversationBrokerBlockchainConfiguration(container)
