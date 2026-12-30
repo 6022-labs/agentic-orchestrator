@@ -10,6 +10,8 @@ import (
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/ethereum/go-ethereum/event"
+	"github.com/samber/lo"
 )
 
 // SubscriptionClient dials the ws node on first use, so an unreachable node never stops the host from starting.
@@ -53,7 +55,35 @@ func (c *SubscriptionClient) SubscribeFilterLogs(
 	if err != nil {
 		return nil, err
 	}
-	return client.SubscribeFilterLogs(ctx, query, logs)
+
+	// No address means every contract, which still takes one subscription.
+	if len(query.Addresses) <= c.rpcNodeSettings.MaxAddressesPerSubscription {
+		return client.SubscribeFilterLogs(ctx, query, logs)
+	}
+	return c.subscribeByBatch(ctx, client, query, logs)
+}
+
+// subscribeByBatch opens one subscription per batch; if one fails, all end.
+func (c *SubscriptionClient) subscribeByBatch(
+	ctx context.Context,
+	client *ethclient.Client,
+	query ethereum.FilterQuery,
+	logs chan<- types.Log,
+) (ethereum.Subscription, error) {
+	var subscriptions []event.Subscription
+	for _, batch := range lo.Chunk(query.Addresses, c.rpcNodeSettings.MaxAddressesPerSubscription) {
+		query.Addresses = batch
+		subscription, err := client.SubscribeFilterLogs(ctx, query, logs)
+		if err != nil {
+			for _, opened := range subscriptions {
+				opened.Unsubscribe()
+			}
+			return nil, err
+		}
+		subscriptions = append(subscriptions, subscription)
+	}
+
+	return event.JoinSubscriptions(subscriptions...), nil
 }
 
 func (c *SubscriptionClient) dialed(ctx context.Context) (*ethclient.Client, error) {
