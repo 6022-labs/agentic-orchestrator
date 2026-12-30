@@ -58,7 +58,7 @@ func (c *SubscriptionClient) SubscribeFilterLogs(
 
 	// No address means every contract, which still takes one subscription.
 	if len(query.Addresses) <= c.rpcNodeSettings.MaxAddressesPerSubscription {
-		return client.SubscribeFilterLogs(ctx, query, logs)
+		return c.subscribe(ctx, client, query, logs)
 	}
 	return c.subscribeByBatch(ctx, client, query, logs)
 }
@@ -73,7 +73,7 @@ func (c *SubscriptionClient) subscribeByBatch(
 	var subscriptions []event.Subscription
 	for _, batch := range lo.Chunk(query.Addresses, c.rpcNodeSettings.MaxAddressesPerSubscription) {
 		query.Addresses = batch
-		subscription, err := client.SubscribeFilterLogs(ctx, query, logs)
+		subscription, err := c.subscribe(ctx, client, query, logs)
 		if err != nil {
 			for _, opened := range subscriptions {
 				opened.Unsubscribe()
@@ -84,6 +84,18 @@ func (c *SubscriptionClient) subscribeByBatch(
 	}
 
 	return event.JoinSubscriptions(subscriptions...), nil
+}
+
+// subscribe times out the request only, not the subscription it opens.
+func (c *SubscriptionClient) subscribe(
+	ctx context.Context,
+	client *ethclient.Client,
+	query ethereum.FilterQuery,
+	logs chan<- types.Log,
+) (ethereum.Subscription, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.rpcNodeSettings.RequestTimeoutSeconds)*time.Second)
+	defer cancel()
+	return client.SubscribeFilterLogs(ctx, query, logs)
 }
 
 func (c *SubscriptionClient) dialed(ctx context.Context) (*ethclient.Client, error) {
