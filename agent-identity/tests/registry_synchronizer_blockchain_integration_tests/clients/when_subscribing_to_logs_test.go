@@ -6,6 +6,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -130,10 +131,11 @@ func (s *WhenSubscribingToLogsTestingSuite) receive(logs <-chan types.Log, count
 	}
 }
 
-// droppableProxy forwards tcp connections to the node until drop closes them.
+// droppableProxy forwards tcp connections to the node until drop closes them or mute hides the requests from it.
 type droppableProxy struct {
 	listener net.Listener
 	target   string
+	muted    atomic.Bool
 
 	mu    sync.Mutex
 	conns []net.Conn
@@ -168,9 +170,25 @@ func (p *droppableProxy) serve() {
 		p.mu.Lock()
 		p.conns = append(p.conns, inbound, outbound)
 		p.mu.Unlock()
-		go func() { _, _ = io.Copy(outbound, inbound) }()
+		go func() { _, _ = io.Copy(&mutableWriter{Writer: outbound, muted: &p.muted}, inbound) }()
 		go func() { _, _ = io.Copy(inbound, outbound) }()
 	}
+}
+
+type mutableWriter struct {
+	io.Writer
+	muted *atomic.Bool
+}
+
+func (w *mutableWriter) Write(data []byte) (int, error) {
+	if w.muted.Load() {
+		return len(data), nil
+	}
+	return w.Writer.Write(data)
+}
+
+func (p *droppableProxy) mute() {
+	p.muted.Store(true)
 }
 
 func (p *droppableProxy) drop() {
@@ -237,12 +255,33 @@ func TestWhenSubscribingToLogs(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the node stops answering", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return a deadline exceeded error", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			suite.rpcNodeSettings.RequestTimeoutSeconds = 1
+			proxy := newDroppableProxy(t, strings.TrimPrefix(suite.rpcNodeSettings.WsUrl, "ws://"))
+			suite.rpcNodeSettings.WsUrl = "ws://" + proxy.listener.Addr().String()
+			assert.NoError(t, suite.subscribe(context.Background()))
+			proxy.mute()
+
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+
+			assert.ErrorIs(t, suite.subscribe(ctx), context.DeadlineExceeded)
+			assert.NoError(t, ctx.Err())
+		})
+	})
+
 	t.Run("Given the connection dropped", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should reconnect", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenSubscribingToLogsBeforeEach(t)
+			suite.rpcNodeSettings.RequestTimeoutSeconds = 1
 			proxy := newDroppableProxy(t, strings.TrimPrefix(suite.rpcNodeSettings.WsUrl, "ws://"))
 			suite.rpcNodeSettings.WsUrl = "ws://" + proxy.listener.Addr().String()
 			assert.NoError(t, suite.subscribe(context.Background()))
@@ -264,6 +303,28 @@ func TestWhenSubscribingToLogs(t *testing.T) {
 			assert.NoError(t, suite.subscribe(context.Background()))
 
 			assert.NoError(t, suite.subscribe(context.Background()))
+		})
+
+		t.Run("Should keep the subscription open past the request timeout", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			suite.rpcNodeSettings.RequestTimeoutSeconds = 1
+
+			subscription, err := suite.sut.SubscribeFilterLogs(
+				context.Background(),
+				ethereum.FilterQuery{},
+				make(chan types.Log),
+			)
+			if !assert.NoError(t, err) {
+				return
+			}
+			defer subscription.Unsubscribe()
+
+			select {
+			case err := <-subscription.Err():
+				t.Fatalf("the subscription ended: %v", err)
+			case <-time.After(2 * time.Second):
+			}
 		})
 	})
 
