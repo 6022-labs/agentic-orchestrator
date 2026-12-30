@@ -10,4 +10,6 @@ import (
 type SyncCheckpointRepositoryInterface interface {
 	repositories.RepositoryInterface[models.SyncCheckpoint]
 	Get(ctx context.Context) (*models.SyncCheckpoint, error)
+	// Advance never moves back, and returns whether it moved.
+	Advance(ctx context.Context, block uint64) (bool, error)
 }
