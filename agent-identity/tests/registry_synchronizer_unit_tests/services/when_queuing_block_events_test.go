@@ -43,6 +43,8 @@ func WhenQueuingBlockEventsBeforeEach(t *testing.T) *WhenQueuingBlockEventsTesti
 		},
 	)
 
+	sut.ClearDequeueCeiling()
+
 	return &WhenQueuingBlockEventsTestingSuite{
 		depths: depths,
 

@@ -42,6 +42,21 @@ func (m *MockSyncCheckpointRepositoryInterface) EXPECT() *MockSyncCheckpointRepo
 	return m.recorder
 }
 
+// Advance mocks base method.
+func (m *MockSyncCheckpointRepositoryInterface) Advance(ctx context.Context, block uint64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Advance", ctx, block)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Advance indicates an expected call of Advance.
+func (mr *MockSyncCheckpointRepositoryInterfaceMockRecorder) Advance(ctx, block any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Advance", reflect.TypeOf((*MockSyncCheckpointRepositoryInterface)(nil).Advance), ctx, block)
+}
+
 // Get mocks base method.
 func (m *MockSyncCheckpointRepositoryInterface) Get(ctx context.Context) (*models.SyncCheckpoint, error) {
 	m.ctrl.T.Helper()

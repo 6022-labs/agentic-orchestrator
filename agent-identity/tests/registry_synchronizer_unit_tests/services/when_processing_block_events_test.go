@@ -8,7 +8,6 @@ import (
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/common/recovery"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	sync_metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/metrics/interfaces"
-	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services"
 	service_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
 	sync_traces_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/traces/interfaces"
@@ -184,10 +183,7 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 				handler.Handle(gomock.Any(), event).Return(assert.AnError).Times(1),
 				handler.Handle(gomock.Any(), event).Return(nil).Times(1),
 			)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 42}, nil).
-				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(41)).Return(false, nil).Times(1)
 			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(42)).Times(1)
 			suite.blockEventsGapEnqueuerMock.EXPECT().
 				EnqueueCollectionsGapSince(gomock.Any(), uint64(42), gomock.Any()).
@@ -244,10 +240,7 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 
 		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
 			suite.collectionCreatedEventHandlerMock.EXPECT().Handle(gomock.Any(), gomock.Any()).Return(nil).Times(1)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 42}, nil).
-				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(41)).Return(false, nil).Times(1)
 			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(42)).Times(1)
 			suite.blockEventsGapEnqueuerMock.EXPECT().
 				EnqueueCollectionsGapSince(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -270,15 +263,37 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 		})
 	})
 
+	t.Run("Given saving the checkpoint keeps failing", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
+			suite.syncCheckpointRepositoryMock.EXPECT().
+				Advance(gomock.Any(), uint64(42)).
+				Return(false, assert.AnError).
+				Times(3)
+			suite.syncMetricsMock.EXPECT().
+				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeFailed, gomock.Any()).
+				Times(1)
+		}
+
+		t.Run("Should return an error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenProcessingBlockEventsBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.ProcessBlock(context.Background(), 42, &service_interfaces.QueueItem{})
+
+			assert.ErrorIs(t, err, assert.AnError)
+			assert.ErrorContains(t, err, "failed to advance sync checkpoint to block 42")
+		})
+	})
+
 	t.Run("Given the block creates a collection", func(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
 			suite.collectionCreatedEventHandlerMock.EXPECT().Handle(gomock.Any(), gomock.Any()).Return(nil).Times(1)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 42}, nil).
-				Times(1)
 			suite.syncMetricsMock.EXPECT().
 				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeProcessed, gomock.Any()).
 				Times(1)
@@ -290,6 +305,7 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 			suite := WhenProcessingBlockEventsBeforeEach(t)
 			item := newQueueItem()
 			initSuite(suite)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), gomock.Any()).Return(false, nil).Times(1)
 			gomock.InOrder(
 				suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(42)).Times(1),
 				suite.blockEventsGapEnqueuerMock.EXPECT().
@@ -304,34 +320,19 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 
 			assert.NoError(t, err)
 		})
-	})
-
-	t.Run("Given the block creates the first collection ever synced", func(t *testing.T) {
-		t.Parallel()
-
-		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
-			suite.collectionCreatedEventHandlerMock.EXPECT().Handle(gomock.Any(), gomock.Any()).Return(nil).Times(1)
-			suite.syncCheckpointRepositoryMock.EXPECT().Get(gomock.Any()).Return(nil, nil).Times(1)
-			suite.syncMetricsMock.EXPECT().RecordCheckpoint(gomock.Any(), uint64(41)).Times(1)
-			suite.syncMetricsMock.EXPECT().
-				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeProcessed, gomock.Any()).
-				Times(1)
-			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(42)).Times(1)
-			suite.blockEventsGapEnqueuerMock.EXPECT().
-				EnqueueCollectionsGapSince(gomock.Any(), uint64(42), gomock.Any()).
-				Return(nil).
-				Times(1)
-		}
 
 		t.Run("Should save the checkpoint one block behind", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenProcessingBlockEventsBeforeEach(t)
 			initSuite(suite)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Save(gomock.Any(), gomock.Cond(func(c *models.SyncCheckpoint) bool { return c.Block == 41 })).
-				Return(&models.SyncCheckpoint{Block: 41}, nil).
+			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), gomock.Any()).Times(1)
+			suite.blockEventsGapEnqueuerMock.EXPECT().
+				EnqueueCollectionsGapSince(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil).
 				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(41)).Return(true, nil).Times(1)
+			suite.syncMetricsMock.EXPECT().RecordCheckpoint(gomock.Any(), uint64(41)).Times(1)
 
 			err := suite.sut.ProcessBlock(context.Background(), 42, newQueueItem())
 
@@ -344,10 +345,7 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 
 		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
 			suite.collectionCreatedEventHandlerMock.EXPECT().Handle(gomock.Any(), gomock.Any()).Return(nil).Times(2)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 42}, nil).
-				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(41)).Return(false, nil).Times(1)
 			suite.syncMetricsMock.EXPECT().
 				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeProcessed, gomock.Any()).
 				Times(1)
@@ -381,30 +379,23 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a sync checkpoint before the block", func(t *testing.T) {
+	t.Run("Given the block creates no collection", func(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 41}, nil).
-				Times(1)
 			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(42)).Times(1)
-			suite.syncMetricsMock.EXPECT().RecordCheckpoint(gomock.Any(), uint64(42)).Times(1)
 			suite.syncMetricsMock.EXPECT().
 				RecordBlockProcessed(gomock.Any(), sync_metrics_interfaces.BlockOutcomeProcessed, gomock.Any()).
 				Times(1)
 		}
 
-		t.Run("Should move it to the block", func(t *testing.T) {
+		t.Run("Should save the checkpoint at the block", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenProcessingBlockEventsBeforeEach(t)
 			initSuite(suite)
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Save(gomock.Any(), &models.SyncCheckpoint{Block: 42}).
-				Return(&models.SyncCheckpoint{Block: 42}, nil).
-				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(42)).Return(true, nil).Times(1)
+			suite.syncMetricsMock.EXPECT().RecordCheckpoint(gomock.Any(), uint64(42)).Times(1)
 
 			err := suite.sut.ProcessBlock(context.Background(), 42, &service_interfaces.QueueItem{})
 
@@ -427,10 +418,7 @@ func TestWhenProcessingBlockEvents(t *testing.T) {
 		item.AgentCollectionV1AgentAddressRemovedEvents = []*abi.AgentCollectionV1AgentAddressRemoved{{}}
 
 		initSuite := func(suite *WhenProcessingBlockEventsTestingSuite) {
-			suite.syncCheckpointRepositoryMock.EXPECT().
-				Get(gomock.Any()).
-				Return(&models.SyncCheckpoint{Block: 51}, nil).
-				Times(1)
+			suite.syncCheckpointRepositoryMock.EXPECT().Advance(gomock.Any(), uint64(50)).Return(false, nil).Times(1)
 			suite.onBlockProcessedHandlerMock.EXPECT().OnBlockProcessed(gomock.Any(), uint64(51)).Times(1)
 			suite.blockEventsGapEnqueuerMock.EXPECT().
 				EnqueueCollectionsGapSince(gomock.Any(), uint64(51), gomock.Any()).

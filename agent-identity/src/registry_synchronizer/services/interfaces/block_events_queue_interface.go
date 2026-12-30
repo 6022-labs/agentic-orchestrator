@@ -76,4 +76,9 @@ type BlockEventsQueueInterface interface {
 
 	// Dequeue returns the next block to dequeue, ordered by block number ascending.
 	Dequeue(ctx context.Context) (uint64, *QueueItem)
+	IsDequeuedUpTo(blockNumber uint64) bool
+
+	// RaiseDequeueCeiling lets blocks up to blockNumber be dequeued; a new queue lets none.
+	RaiseDequeueCeiling(blockNumber uint64)
+	ClearDequeueCeiling()
 }
