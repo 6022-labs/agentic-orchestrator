@@ -11,16 +11,18 @@ const RpcNodeSettingsKey = "rpc_node"
 
 // RpcNodeSettings bounds http calls and the ws dial; ws reads stay unbounded, they carry long-lived subscriptions.
 type RpcNodeSettings struct {
-	WsUrl                   string `koanf:"ws_url"`
-	HttpUrl                 string `koanf:"http_url"`
-	RequestTimeoutSeconds   uint64 `koanf:"request_timeout_seconds"`
-	MaxAddressesPerLogQuery int    `koanf:"max_addresses_per_log_query"`
+	WsUrl                       string `koanf:"ws_url"`
+	HttpUrl                     string `koanf:"http_url"`
+	RequestTimeoutSeconds       uint64 `koanf:"request_timeout_seconds"`
+	MaxAddressesPerLogQuery     int    `koanf:"max_addresses_per_log_query"`
+	MaxAddressesPerSubscription int    `koanf:"max_addresses_per_subscription"`
 }
 
 func NewRpcNodeSettings(logger *zap.Logger, k *koanf.Koanf) *RpcNodeSettings {
 	settings := RpcNodeSettings{
-		RequestTimeoutSeconds:   10,
-		MaxAddressesPerLogQuery: 10,
+		RequestTimeoutSeconds:       10,
+		MaxAddressesPerLogQuery:     10,
+		MaxAddressesPerSubscription: 500,
 	}
 	if err := k.Unmarshal(RpcNodeSettingsKey, &settings); err != nil {
 		logger.Fatal("failed to unmarshal rpc node settings", zap.Error(err))
@@ -43,6 +45,10 @@ func NewRpcNodeSettings(logger *zap.Logger, k *koanf.Koanf) *RpcNodeSettings {
 
 	if settings.MaxAddressesPerLogQuery <= 0 {
 		settings.MaxAddressesPerLogQuery = 10
+	}
+
+	if settings.MaxAddressesPerSubscription <= 0 {
+		settings.MaxAddressesPerSubscription = 500
 	}
 
 	return &settings

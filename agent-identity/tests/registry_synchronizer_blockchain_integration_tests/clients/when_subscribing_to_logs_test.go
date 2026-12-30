@@ -9,28 +9,43 @@ import (
 	"testing"
 	"time"
 
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/clients"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer_blockchain/settings"
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/tests/common_tests"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/tests/common_tests/container_builders"
+	"github.com/6022-labs/agentic-orchestrator/agent-identity/tests/registry_synchronizer_blockchain_integration_tests/fixtures"
 	"github.com/ethereum/go-ethereum"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/stretchr/testify/assert"
 )
 
+const (
+	logTimeout = 30 * time.Second
+	// logSettleWindow is the wait that shows no other log comes.
+	logSettleWindow = 2 * time.Second
+)
+
 type WhenSubscribingToLogsTestingSuite struct {
-	rpcNodeSettings *settings.RpcNodeSettings
-	sut             *clients.SubscriptionClient
+	anvilAccountSettings container_builders.AnvilAccountSettings
+	rpcNodeSettings      *settings.RpcNodeSettings
+	sut                  *clients.SubscriptionClient
 }
 
 func WhenSubscribingToLogsBeforeEach(_ *testing.T) *WhenSubscribingToLogsTestingSuite {
+	anvilAccountSettings := container_builders.GetAnvilContainerBuilder().Create()
 	rpcNodeSettings := &settings.RpcNodeSettings{
-		WsUrl:                 container_builders.GetAnvilContainerBuilder().Create().WsUrl,
-		RequestTimeoutSeconds: 10,
+		WsUrl:                       anvilAccountSettings.WsUrl,
+		RequestTimeoutSeconds:       10,
+		MaxAddressesPerSubscription: 1,
 	}
 
 	return &WhenSubscribingToLogsTestingSuite{
-		rpcNodeSettings: rpcNodeSettings,
-		sut:             clients.NewSubscriptionClient(rpcNodeSettings),
+		anvilAccountSettings: anvilAccountSettings,
+		rpcNodeSettings:      rpcNodeSettings,
+		sut:                  clients.NewSubscriptionClient(rpcNodeSettings),
 	}
 }
 
@@ -40,6 +55,79 @@ func (s *WhenSubscribingToLogsTestingSuite) subscribe(ctx context.Context) error
 		subscription.Unsubscribe()
 	}
 	return err
+}
+
+func (s *WhenSubscribingToLogsTestingSuite) createCollections(t *testing.T) (*ethclient.Client, []common.Address) {
+	client, err := ethclient.Dial(s.anvilAccountSettings.HttpUrl)
+	if err != nil {
+		t.Fatalf("failed to dial anvil: %v", err)
+	}
+	t.Cleanup(client.Close)
+
+	stack, err := fixtures.DeployAgentStack(context.Background(), client, s.anvilAccountSettings)
+	if err != nil {
+		t.Fatalf("failed to deploy the contracts: %v", err)
+	}
+	other, err := fixtures.CreateCollection(
+		context.Background(), client, s.anvilAccountSettings, stack.Manager, stack.Creator, "other-collection",
+	)
+	if err != nil {
+		t.Fatalf("failed to create the collection: %v", err)
+	}
+	return client, []common.Address{stack.Collection, other}
+}
+
+func (s *WhenSubscribingToLogsTestingSuite) mint(t *testing.T, client *ethclient.Client, collection common.Address) {
+	if err := fixtures.MintAgent(
+		context.Background(), client, s.anvilAccountSettings, collection, "agent", common_tests.RandomEthAddress(),
+	); err != nil {
+		t.Fatalf("failed to mint the agent: %v", err)
+	}
+}
+
+func (s *WhenSubscribingToLogsTestingSuite) subscribeToMints(
+	t *testing.T,
+	addresses []common.Address,
+) (<-chan types.Log, ethereum.Subscription) {
+	collectionAbi, err := abi.AgentCollectionV1MetaData.GetAbi()
+	if err != nil {
+		t.Fatalf("failed to read the collection abi: %v", err)
+	}
+
+	logs := make(chan types.Log)
+	subscription, err := s.sut.SubscribeFilterLogs(context.Background(), ethereum.FilterQuery{
+		Addresses: addresses,
+		Topics:    [][]common.Hash{{collectionAbi.Events["Minted"].ID}},
+	}, logs)
+	if err != nil {
+		t.Fatalf("failed to subscribe: %v", err)
+	}
+	t.Cleanup(subscription.Unsubscribe)
+	return logs, subscription
+}
+
+// receive returns the emitters of count logs, plus any late extra.
+func (s *WhenSubscribingToLogsTestingSuite) receive(logs <-chan types.Log, count int) []common.Address {
+	var emitters []common.Address
+	timeout := time.After(logTimeout)
+	for len(emitters) < count {
+		select {
+		case log := <-logs:
+			emitters = append(emitters, log.Address)
+		case <-timeout:
+			return emitters
+		}
+	}
+
+	settled := time.After(logSettleWindow)
+	for {
+		select {
+		case log := <-logs:
+			emitters = append(emitters, log.Address)
+		case <-settled:
+			return emitters
+		}
+	}
 }
 
 // droppableProxy forwards tcp connections to the node until drop closes them.
@@ -176,6 +264,72 @@ func TestWhenSubscribingToLogs(t *testing.T) {
 			assert.NoError(t, suite.subscribe(context.Background()))
 
 			assert.NoError(t, suite.subscribe(context.Background()))
+		})
+	})
+
+	t.Run("Given more addresses than one subscription accepts", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should deliver the logs of every address", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			client, collections := suite.createCollections(t)
+			logs, _ := suite.subscribeToMints(t, collections)
+
+			suite.mint(t, client, collections[0])
+			suite.mint(t, client, collections[1])
+
+			assert.ElementsMatch(t, collections, suite.receive(logs, 2))
+		})
+
+		t.Run("Should stop delivering once unsubscribed", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			client, collections := suite.createCollections(t)
+			logs, subscription := suite.subscribeToMints(t, collections)
+
+			subscription.Unsubscribe()
+			suite.mint(t, client, collections[0])
+			suite.mint(t, client, collections[1])
+
+			assert.Empty(t, suite.receive(logs, 0))
+		})
+
+		t.Run("Should report a dropped connection", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			proxy := newDroppableProxy(t, strings.TrimPrefix(suite.rpcNodeSettings.WsUrl, "ws://"))
+			suite.rpcNodeSettings.WsUrl = "ws://" + proxy.listener.Addr().String()
+			_, subscription := suite.subscribeToMints(t, []common.Address{
+				common_tests.RandomEthAddress(),
+				common_tests.RandomEthAddress(),
+			})
+
+			proxy.drop()
+
+			select {
+			case err := <-subscription.Err():
+				assert.ErrorContains(t, err, "close 1006")
+			case <-time.After(logTimeout):
+				t.Fatal("timed out waiting for the subscription error")
+			}
+		})
+	})
+
+	// Only separate subscriptions deliver a log twice.
+	t.Run("Given the same address in two batches", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should deliver its log once per batch", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenSubscribingToLogsBeforeEach(t)
+			client, collections := suite.createCollections(t)
+			collection := collections[0]
+			logs, _ := suite.subscribeToMints(t, []common.Address{collection, collection})
+
+			suite.mint(t, client, collection)
+
+			assert.Equal(t, []common.Address{collection, collection}, suite.receive(logs, 2))
 		})
 	})
 }

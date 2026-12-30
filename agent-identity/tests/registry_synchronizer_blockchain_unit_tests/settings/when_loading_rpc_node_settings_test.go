@@ -59,6 +59,14 @@ func TestWhenLoadingRpcNodeSettings(t *testing.T) {
 
 			assert.Equal(t, 10, settings.MaxAddressesPerLogQuery)
 		})
+
+		t.Run("Should fall back to 500 addresses per subscription", func(t *testing.T) {
+			t.Parallel()
+
+			settings := rpc_node_settings.NewRpcNodeSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 500, settings.MaxAddressesPerSubscription)
+		})
 	})
 
 	t.Run("Given a configured address limit per log query", func(t *testing.T) {
@@ -77,6 +85,44 @@ func TestWhenLoadingRpcNodeSettings(t *testing.T) {
 			settings := rpc_node_settings.NewRpcNodeSettings(zap.NewNop(), k)
 
 			assert.Equal(t, 500, settings.MaxAddressesPerLogQuery)
+		})
+	})
+
+	t.Run("Given a configured address limit per subscription", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"rpc_node.ws_url":                         "wss://example.com/ws",
+			"rpc_node.http_url":                       "https://example.com/rpc",
+			"rpc_node.max_addresses_per_subscription": 100,
+		}, "."), nil)
+
+		t.Run("Should load it", func(t *testing.T) {
+			t.Parallel()
+
+			settings := rpc_node_settings.NewRpcNodeSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 100, settings.MaxAddressesPerSubscription)
+		})
+	})
+
+	t.Run("Given an address limit per subscription of zero", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"rpc_node.ws_url":                         "wss://example.com/ws",
+			"rpc_node.http_url":                       "https://example.com/rpc",
+			"rpc_node.max_addresses_per_subscription": 0,
+		}, "."), nil)
+
+		t.Run("Should fall back to 500 addresses per subscription", func(t *testing.T) {
+			t.Parallel()
+
+			settings := rpc_node_settings.NewRpcNodeSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 500, settings.MaxAddressesPerSubscription)
 		})
 	})
 
