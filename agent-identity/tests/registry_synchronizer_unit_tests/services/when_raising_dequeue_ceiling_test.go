@@ -3,15 +3,12 @@ package services_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services"
-	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/settings"
 	sync_metrics_mocks "github.com/6022-labs/agentic-orchestrator/agent-identity/tests/registry_synchronizer_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
-	"go.uber.org/zap"
 )
 
 type WhenRaisingDequeueCeilingTestingSuite struct {
@@ -24,21 +21,16 @@ func WhenRaisingDequeueCeilingBeforeEach(t *testing.T) *WhenRaisingDequeueCeilin
 	mockSyncMetrics.EXPECT().RecordHighestBlockWithEvents(gomock.Any(), gomock.Any()).AnyTimes()
 
 	return &WhenRaisingDequeueCeilingTestingSuite{
-		sut: services.NewBlockEventsQueue(
-			zap.NewNop(),
-			mockSyncMetrics,
-			&settings.SyncSettings{StartBlock: 1, BlockFinalizationDelay: 10 * time.Millisecond},
-		),
+		sut: services.NewBlockEventsQueue(mockSyncMetrics),
 	}
 }
 
-func (suite *WhenRaisingDequeueCeilingTestingSuite) addFinalizedBlock(t *testing.T, blockNumber uint64) {
+func (suite *WhenRaisingDequeueCeilingTestingSuite) addBlock(t *testing.T, blockNumber uint64) {
 	assert.NoError(t, suite.sut.AddAgentCollectionV1MintedEvents(
 		context.Background(),
 		blockNumber,
 		[]*abi.AgentCollectionV1Minted{{}},
 	))
-	waitForFinalization()
 }
 
 func TestWhenRaisingDequeueCeiling(t *testing.T) {
@@ -50,7 +42,7 @@ func TestWhenRaisingDequeueCeiling(t *testing.T) {
 		t.Run("Should not dequeue any block", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenRaisingDequeueCeilingBeforeEach(t)
-			suite.addFinalizedBlock(t, 10)
+			suite.addBlock(t, 10)
 
 			_, item := suite.sut.Dequeue(context.Background())
 
@@ -64,9 +56,9 @@ func TestWhenRaisingDequeueCeiling(t *testing.T) {
 		t.Run("Should dequeue it", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenRaisingDequeueCeilingBeforeEach(t)
-			suite.addFinalizedBlock(t, 10)
+			suite.addBlock(t, 10)
 
-			suite.sut.RaiseDequeueCeiling(10)
+			suite.sut.RaiseDequeueCeiling(context.Background(), 10)
 
 			blockNumber, item := suite.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(10), blockNumber)
@@ -80,10 +72,10 @@ func TestWhenRaisingDequeueCeiling(t *testing.T) {
 		t.Run("Should not lower it", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenRaisingDequeueCeilingBeforeEach(t)
-			suite.addFinalizedBlock(t, 15)
-			suite.sut.RaiseDequeueCeiling(20)
+			suite.addBlock(t, 15)
+			suite.sut.RaiseDequeueCeiling(context.Background(), 20)
 
-			suite.sut.RaiseDequeueCeiling(10)
+			suite.sut.RaiseDequeueCeiling(context.Background(), 10)
 
 			blockNumber, item := suite.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(15), blockNumber)
@@ -97,9 +89,9 @@ func TestWhenRaisingDequeueCeiling(t *testing.T) {
 		t.Run("Should keep it in the queue", func(t *testing.T) {
 			t.Parallel()
 			suite := WhenRaisingDequeueCeilingBeforeEach(t)
-			suite.addFinalizedBlock(t, 11)
+			suite.addBlock(t, 11)
 
-			suite.sut.RaiseDequeueCeiling(10)
+			suite.sut.RaiseDequeueCeiling(context.Background(), 10)
 
 			_, item := suite.sut.Dequeue(context.Background())
 			assert.Nil(t, item)

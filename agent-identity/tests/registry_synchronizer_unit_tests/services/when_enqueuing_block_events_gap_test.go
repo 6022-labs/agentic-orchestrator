@@ -32,6 +32,7 @@ type WhenEnqueuingBlockEventsGapTestingSuite struct {
 	syncSettings *synchronizer_settings.SyncSettings
 
 	mockBlockEventsQueue                           *synchronizer_interfaces_mocks.MockBlockEventsQueueInterface
+	mockBlockFinalizer                             *synchronizer_interfaces_mocks.MockBlockFinalizerInterface
 	mockBlockchainRequester                        *synchronizer_interfaces_mocks.MockBlockchainRequesterInterface
 	mockAgentCollectionBlockchainRequester         *synchronizer_interfaces_mocks.MockAgentCollectionBlockchainRequesterInterface
 	mockAgentCollectionsManagerBlockchainRequester *synchronizer_interfaces_mocks.MockAgentCollectionsManagerBlockchainRequesterInterface
@@ -49,6 +50,7 @@ func WhenEnqueuingBlockEventsGapBeforeEach(t *testing.T) *WhenEnqueuingBlockEven
 	}
 
 	mockBlockEventsQueue := synchronizer_interfaces_mocks.NewMockBlockEventsQueueInterface(mockController)
+	mockBlockFinalizer := synchronizer_interfaces_mocks.NewMockBlockFinalizerInterface(mockController)
 	mockBlockchainRequester := synchronizer_interfaces_mocks.NewMockBlockchainRequesterInterface(mockController)
 	mockAgentCollectionBlockchainRequester := synchronizer_interfaces_mocks.NewMockAgentCollectionBlockchainRequesterInterface(
 		mockController,
@@ -68,6 +70,7 @@ func WhenEnqueuingBlockEventsGapBeforeEach(t *testing.T) *WhenEnqueuingBlockEven
 		mockSyncMetrics,
 		syncSettings,
 		mockBlockEventsQueue,
+		mockBlockFinalizer,
 		mockBlockchainRequester,
 		mockAgentCollectionBlockchainRequester,
 		mockAgentCollectionsManagerBlockchainRequester,
@@ -82,6 +85,7 @@ func WhenEnqueuingBlockEventsGapBeforeEach(t *testing.T) *WhenEnqueuingBlockEven
 		mockSyncMetrics: mockSyncMetrics,
 
 		mockBlockEventsQueue:                           mockBlockEventsQueue,
+		mockBlockFinalizer:                             mockBlockFinalizer,
 		mockBlockchainRequester:                        mockBlockchainRequester,
 		mockAgentCollectionBlockchainRequester:         mockAgentCollectionBlockchainRequester,
 		mockAgentCollectionsManagerBlockchainRequester: mockAgentCollectionsManagerBlockchainRequester,
@@ -109,10 +113,9 @@ func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectHeadAndCheckpoint(to
 
 func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectWindowsDequeued(windowEnds ...uint64) {
 	for _, windowEnd := range windowEnds {
-		suite.mockBlockEventsQueue.EXPECT().RaiseDequeueCeiling(windowEnd).Times(1)
+		suite.mockBlockEventsQueue.EXPECT().RaiseDequeueCeiling(gomock.Any(), windowEnd).Times(1)
 		suite.mockBlockEventsQueue.EXPECT().IsDequeuedUpTo(windowEnd).Return(true).Times(1)
 	}
-	suite.mockBlockEventsQueue.EXPECT().ClearDequeueCeiling().Times(1)
 }
 
 func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectCollectionQueries(times int) {
@@ -267,7 +270,6 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 				Return(&models.SyncCheckpoint{Block: 150}, nil).
 				Times(1)
 
-			suite.mockBlockEventsQueue.EXPECT().ClearDequeueCeiling().Times(1)
 			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(1)
 		}
 
@@ -482,9 +484,8 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 					Return(nil),
 				queue.AddAgentCollectionV1MintProposalRemovedEvents(gomock.Any(), uint64(100), gomock.Any()).
 					Return(nil),
-				queue.RaiseDequeueCeiling(uint64(100)).Times(1),
+				queue.RaiseDequeueCeiling(gomock.Any(), uint64(100)).Times(1),
 				queue.IsDequeuedUpTo(uint64(100)).Return(true).Times(1),
-				queue.ClearDequeueCeiling().Times(1),
 			)
 
 			err := suite.sut.EnqueueGapSinceCheckpoint(context.Background())
@@ -512,14 +513,13 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			gomock.InOrder(
 				manager.GetAgentCollectionsManagerCollectionCreatedEvent(gomock.Any(), uint64(100), uint64(109)).
 					Return(nil, nil).Times(1),
-				queue.RaiseDequeueCeiling(uint64(109)).Times(1),
+				queue.RaiseDequeueCeiling(gomock.Any(), uint64(109)).Times(1),
 				queue.IsDequeuedUpTo(uint64(109)).Return(false).Times(2),
 				queue.IsDequeuedUpTo(uint64(109)).Return(true).Times(1),
 				manager.GetAgentCollectionsManagerCollectionCreatedEvent(gomock.Any(), uint64(110), uint64(115)).
 					Return(nil, nil).Times(1),
-				queue.RaiseDequeueCeiling(uint64(115)).Times(1),
+				queue.RaiseDequeueCeiling(gomock.Any(), uint64(115)).Times(1),
 				queue.IsDequeuedUpTo(uint64(115)).Return(true).Times(1),
-				queue.ClearDequeueCeiling().Times(1),
 			)
 
 			err := suite.sut.EnqueueGapSinceCheckpoint(context.Background())
@@ -539,7 +539,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 				Return(nil, nil).
 				Times(1)
 			suite.expectCollectionQueries(1)
-			suite.mockBlockEventsQueue.EXPECT().RaiseDequeueCeiling(uint64(109)).Times(1)
+			suite.mockBlockEventsQueue.EXPECT().RaiseDequeueCeiling(gomock.Any(), uint64(109)).Times(1)
 			suite.mockBlockEventsQueue.EXPECT().IsDequeuedUpTo(uint64(109)).Return(false).MinTimes(1)
 		}
 

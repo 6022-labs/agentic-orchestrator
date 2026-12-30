@@ -16,6 +16,7 @@ type Synchronizer struct {
 
 	eventListeners []registry_synchronizer_listeners.EventListenerInterface
 
+	blockFinalizer           interfaces.BlockFinalizerInterface
 	blockEventsGapEnqueuer   interfaces.BlockEventsGapEnqueuerInterface
 	blockEventsDequeueDaemon interfaces.BlockEventsDequeueDaemonInterface
 }
@@ -27,6 +28,7 @@ type newSynchronizerParams struct {
 
 	EventListeners []registry_synchronizer_listeners.EventListenerInterface `group:"event_listeners"`
 
+	BlockFinalizer           interfaces.BlockFinalizerInterface
 	BlockEventsGapEnqueuer   interfaces.BlockEventsGapEnqueuerInterface
 	BlockEventsDequeueDaemon interfaces.BlockEventsDequeueDaemonInterface
 }
@@ -37,6 +39,7 @@ func NewSynchronizer(
 	return &Synchronizer{
 		logger:                   params.Logger,
 		eventListeners:           params.EventListeners,
+		blockFinalizer:           params.BlockFinalizer,
 		blockEventsGapEnqueuer:   params.BlockEventsGapEnqueuer,
 		blockEventsDequeueDaemon: params.BlockEventsDequeueDaemon,
 	}
@@ -74,10 +77,14 @@ func (app *Synchronizer) Start(ctx context.Context) error {
 		case err := <-app.blockEventsDequeueDaemon.Failed():
 			return err
 		case err := <-gapEnqueued:
-			if err != nil && ctx.Err() == nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err != nil {
 				app.logger.Error("Error syncing", zap.Error(err))
 				return err
 			}
+			app.blockFinalizer.Start()
 		}
 	}
 }

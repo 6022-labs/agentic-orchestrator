@@ -62,7 +62,7 @@ func NewSyncMetrics() *SyncMetrics {
 
 	pendingGauge, err := meter.Int64Gauge(
 		"sync.block.pending",
-		metric.WithDescription("Blocks held back until their finalization delay elapses"),
+		metric.WithDescription("Blocks above the dequeue ceiling"),
 	)
 	if err != nil {
 		pendingGauge, _ = noopMeter.Int64Gauge("sync.block.pending")

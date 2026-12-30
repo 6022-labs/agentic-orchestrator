@@ -182,18 +182,6 @@ func (mr *MockBlockEventsQueueInterfaceMockRecorder) AddAgentCollectionsManagerC
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddAgentCollectionsManagerCollectionCreatedEvents", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).AddAgentCollectionsManagerCollectionCreatedEvents), ctx, blockNumber, events)
 }
 
-// ClearDequeueCeiling mocks base method.
-func (m *MockBlockEventsQueueInterface) ClearDequeueCeiling() {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "ClearDequeueCeiling")
-}
-
-// ClearDequeueCeiling indicates an expected call of ClearDequeueCeiling.
-func (mr *MockBlockEventsQueueInterfaceMockRecorder) ClearDequeueCeiling() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearDequeueCeiling", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).ClearDequeueCeiling))
-}
-
 // Dequeue mocks base method.
 func (m *MockBlockEventsQueueInterface) Dequeue(ctx context.Context) (uint64, *interfaces.QueueItem) {
 	m.ctrl.T.Helper()
@@ -224,13 +212,13 @@ func (mr *MockBlockEventsQueueInterfaceMockRecorder) IsDequeuedUpTo(blockNumber 
 }
 
 // RaiseDequeueCeiling mocks base method.
-func (m *MockBlockEventsQueueInterface) RaiseDequeueCeiling(blockNumber uint64) {
+func (m *MockBlockEventsQueueInterface) RaiseDequeueCeiling(ctx context.Context, blockNumber uint64) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "RaiseDequeueCeiling", blockNumber)
+	m.ctrl.Call(m, "RaiseDequeueCeiling", ctx, blockNumber)
 }
 
 // RaiseDequeueCeiling indicates an expected call of RaiseDequeueCeiling.
-func (mr *MockBlockEventsQueueInterfaceMockRecorder) RaiseDequeueCeiling(blockNumber any) *gomock.Call {
+func (mr *MockBlockEventsQueueInterfaceMockRecorder) RaiseDequeueCeiling(ctx, blockNumber any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RaiseDequeueCeiling", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).RaiseDequeueCeiling), blockNumber)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RaiseDequeueCeiling", reflect.TypeOf((*MockBlockEventsQueueInterface)(nil).RaiseDequeueCeiling), ctx, blockNumber)
 }

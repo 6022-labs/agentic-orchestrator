@@ -7,11 +7,9 @@ import (
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services"
-	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/settings"
 	sync_metrics_mocks "github.com/6022-labs/agentic-orchestrator/agent-identity/tests/registry_synchronizer_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
-	"go.uber.org/zap"
 )
 
 type WhenQueuingBlockEventsTestingSuite struct {
@@ -34,21 +32,10 @@ func WhenQueuingBlockEventsBeforeEach(t *testing.T) *WhenQueuingBlockEventsTesti
 		AnyTimes()
 	mockSyncMetrics.EXPECT().RecordHighestBlockWithEvents(gomock.Any(), gomock.Any()).AnyTimes()
 
-	sut := services.NewBlockEventsQueue(
-		zap.NewNop(),
-		mockSyncMetrics,
-		&settings.SyncSettings{
-			StartBlock:             1,
-			BlockFinalizationDelay: 10 * time.Millisecond,
-		},
-	)
-
-	sut.ClearDequeueCeiling()
-
 	return &WhenQueuingBlockEventsTestingSuite{
 		depths: depths,
 
-		sut: sut,
+		sut: services.NewBlockEventsQueue(mockSyncMetrics),
 	}
 }
 
@@ -63,10 +50,6 @@ func nextDepths(t *testing.T, depths chan [2]int64, what string) [2]int64 {
 		t.Fatalf("no queue depth was published after %s", what)
 		return [2]int64{}
 	}
-}
-
-func waitForFinalization() {
-	time.Sleep(50 * time.Millisecond)
 }
 
 func TestWhenQueuingBlockEvents(t *testing.T) {
@@ -86,7 +69,7 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 		})
 	})
 
-	t.Run("Given minted events are added and block finalization timer fires", func(t *testing.T) {
+	t.Run("Given minted events are added", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should dequeue the block with events", func(t *testing.T) {
@@ -101,35 +84,13 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 			)
 			assert.Nil(t, err)
 
-			waitForFinalization()
+			basics.sut.RaiseDequeueCeiling(context.Background(), 10)
 
 			blockNumber, item := basics.sut.Dequeue(context.Background())
 
 			assert.Equal(t, uint64(10), blockNumber)
 			assert.NotNil(t, item)
 			assert.Len(t, item.AgentCollectionV1MintedEvents, 1)
-		})
-	})
-
-	t.Run("Given events are added but finalization timer has not fired yet", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("Should not dequeue the block", func(t *testing.T) {
-			t.Parallel()
-			basics := WhenQueuingBlockEventsBeforeEach(t)
-
-			mintedEvent := &abi.AgentCollectionV1Minted{}
-			err := basics.sut.AddAgentCollectionV1MintedEvents(
-				context.Background(),
-				10,
-				[]*abi.AgentCollectionV1Minted{mintedEvent},
-			)
-			assert.Nil(t, err)
-
-			blockNumber, item := basics.sut.Dequeue(context.Background())
-
-			assert.Equal(t, uint64(0), blockNumber)
-			assert.Nil(t, item)
 		})
 	})
 
@@ -154,7 +115,7 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 			)
 			assert.Nil(t, err)
 
-			waitForFinalization()
+			basics.sut.RaiseDequeueCeiling(context.Background(), 20)
 
 			blockNumber1, item1 := basics.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(10), blockNumber1)
@@ -168,7 +129,7 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 		})
 	})
 
-	t.Run("Given an earlier block is added after a later block was finalized", func(t *testing.T) {
+	t.Run("Given an earlier block is added after a later one", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should dequeue blocks in ascending order", func(t *testing.T) {
@@ -182,14 +143,14 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 			)
 			assert.Nil(t, err)
 
-			waitForFinalization()
-
 			err = basics.sut.AddAgentCollectionV1TransferEvents(
 				context.Background(),
 				10,
 				[]*abi.AgentCollectionV1Transfer{{}},
 			)
 			assert.Nil(t, err)
+
+			basics.sut.RaiseDequeueCeiling(context.Background(), 20)
 
 			blockNumber1, _ := basics.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(10), blockNumber1)
@@ -264,7 +225,7 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 			)
 			assert.Nil(t, err)
 
-			waitForFinalization()
+			basics.sut.RaiseDequeueCeiling(context.Background(), blockNumber)
 
 			dequeuedBlockNumber, item := basics.sut.Dequeue(context.Background())
 
@@ -295,7 +256,7 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 			)
 			assert.Nil(t, err)
 
-			waitForFinalization()
+			basics.sut.RaiseDequeueCeiling(context.Background(), 10)
 
 			blockNumber, item := basics.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(10), blockNumber)
@@ -328,10 +289,9 @@ func TestWhenQueuingBlockEvents(t *testing.T) {
 				"a freshly added block is pending, not ready",
 			)
 
-			// The finalization timer moves it to ready and must publish that itself.
-			waitForFinalization()
-			assert.Equal(t, [2]int64{1, 0}, nextDepths(t, basics.depths, "the finalization timer"),
-				"the finalization timer publishes the new depths")
+			basics.sut.RaiseDequeueCeiling(context.Background(), 2)
+			assert.Equal(t, [2]int64{1, 0}, nextDepths(t, basics.depths, "raising the ceiling"),
+				"raising the ceiling publishes the new depths")
 
 			blockNumber, item := basics.sut.Dequeue(context.Background())
 			assert.Equal(t, uint64(2), blockNumber)

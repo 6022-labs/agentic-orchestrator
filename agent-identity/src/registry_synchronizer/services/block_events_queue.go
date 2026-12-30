@@ -2,55 +2,29 @@ package services
 
 import (
 	"context"
-	"math"
 	"slices"
-	"sort"
 	"sync"
-	"time"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	metrics_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/metrics/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
-	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/settings"
-	"go.uber.org/zap"
 )
 
-const defaultBlockFinalizationDelay = 2 * time.Second
-
 type BlockEventsQueue struct {
-	logger       *zap.Logger
-	syncMetrics  metrics_interfaces.SyncMetricsInterface
-	syncSettings *settings.SyncSettings
+	syncMetrics metrics_interfaces.SyncMetricsInterface
 
-	mu                   sync.Mutex
-	entries              map[uint64]*queueEntry
-	readyList            []uint64
-	pendingBlocks        map[uint64]*queueEntry
-	latestCompletedBlock uint64
-	latestBlockSeen      uint64
-	dequeueCeiling       uint64
-	timer                *time.Timer
+	mu              sync.Mutex
+	items           map[uint64]*interfaces.QueueItem
+	sortedBlocks    []uint64
+	latestBlockSeen uint64
+	dequeueCeiling  uint64
 }
 
-type queueEntry struct {
-	data      *interfaces.QueueItem
-	hasEvents bool
-	complete  bool
-	enqueued  bool
-}
-
-func NewBlockEventsQueue(
-	logger *zap.Logger,
-	syncMetrics metrics_interfaces.SyncMetricsInterface,
-	syncSettings *settings.SyncSettings,
-) *BlockEventsQueue {
+func NewBlockEventsQueue(syncMetrics metrics_interfaces.SyncMetricsInterface) *BlockEventsQueue {
 	return &BlockEventsQueue{
-		logger:       logger,
-		syncMetrics:  syncMetrics,
-		syncSettings: syncSettings,
+		syncMetrics: syncMetrics,
 
-		entries:       make(map[uint64]*queueEntry),
-		pendingBlocks: make(map[uint64]*queueEntry),
+		items: make(map[uint64]*interfaces.QueueItem),
 	}
 }
 
@@ -62,9 +36,8 @@ func (s *BlockEventsQueue) AddAgentCollectionV1MintedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1MintedEvents = append(entry.data.AgentCollectionV1MintedEvents, events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1MintedEvents = append(item.AgentCollectionV1MintedEvents, events...)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -78,9 +51,8 @@ func (s *BlockEventsQueue) AddAgentCollectionV1TransferEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1TransferEvents = append(entry.data.AgentCollectionV1TransferEvents, events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1TransferEvents = append(item.AgentCollectionV1TransferEvents, events...)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -94,11 +66,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1AgentImageUpdatedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1AgentImageUpdatedEvents = append(
-		entry.data.AgentCollectionV1AgentImageUpdatedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1AgentImageUpdatedEvents = append(
+		item.AgentCollectionV1AgentImageUpdatedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -112,11 +83,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1AgentImageRemovedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1AgentImageRemovedEvents = append(
-		entry.data.AgentCollectionV1AgentImageRemovedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1AgentImageRemovedEvents = append(
+		item.AgentCollectionV1AgentImageRemovedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -130,11 +100,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1MintProposalCreatedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1MintProposalCreatedEvents = append(
-		entry.data.AgentCollectionV1MintProposalCreatedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1MintProposalCreatedEvents = append(
+		item.AgentCollectionV1MintProposalCreatedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -148,11 +117,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1MintProposalRemovedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1MintProposalRemovedEvents = append(
-		entry.data.AgentCollectionV1MintProposalRemovedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1MintProposalRemovedEvents = append(
+		item.AgentCollectionV1MintProposalRemovedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -166,11 +134,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1AgentAttributeUpdatedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1AgentAttributeUpdatedEvents = append(
-		entry.data.AgentCollectionV1AgentAttributeUpdatedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1AgentAttributeUpdatedEvents = append(
+		item.AgentCollectionV1AgentAttributeUpdatedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -184,11 +151,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1AgentAddressAddedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1AgentAddressAddedEvents = append(
-		entry.data.AgentCollectionV1AgentAddressAddedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1AgentAddressAddedEvents = append(
+		item.AgentCollectionV1AgentAddressAddedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -202,11 +168,10 @@ func (s *BlockEventsQueue) AddAgentCollectionV1AgentAddressRemovedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionV1AgentAddressRemovedEvents = append(
-		entry.data.AgentCollectionV1AgentAddressRemovedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionV1AgentAddressRemovedEvents = append(
+		item.AgentCollectionV1AgentAddressRemovedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -220,11 +185,10 @@ func (s *BlockEventsQueue) AddAgentCollectionsManagerCollectionCreatedEvents(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entry := s.ensureEntry(blockNumber)
-	entry.data.AgentCollectionsManagerCollectionCreatedEvents = append(
-		entry.data.AgentCollectionsManagerCollectionCreatedEvents,
+	item := s.ensureItem(ctx, blockNumber)
+	item.AgentCollectionsManagerCollectionCreatedEvents = append(
+		item.AgentCollectionsManagerCollectionCreatedEvents,
 		events...)
-	s.trackPendingBlock(ctx, blockNumber, entry)
 	s.recordQueueState(ctx)
 
 	return nil
@@ -234,155 +198,61 @@ func (s *BlockEventsQueue) Dequeue(ctx context.Context) (uint64, *interfaces.Que
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if len(s.readyList) == 0 || s.readyList[0] > s.dequeueCeiling {
+	if len(s.sortedBlocks) == 0 || s.sortedBlocks[0] > s.dequeueCeiling {
 		return 0, nil
 	}
 
-	blockNumber := s.readyList[0]
-	s.readyList = s.readyList[1:]
+	blockNumber := s.sortedBlocks[0]
+	s.sortedBlocks = s.sortedBlocks[1:]
 
-	entry := s.entries[blockNumber]
-	delete(s.entries, blockNumber)
-	delete(s.pendingBlocks, blockNumber)
+	item := s.items[blockNumber]
+	delete(s.items, blockNumber)
 
 	s.recordQueueState(ctx)
 
-	return blockNumber, entry.data
+	return blockNumber, item
 }
 
 func (s *BlockEventsQueue) IsDequeuedUpTo(blockNumber uint64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for queuedBlock := range s.entries {
-		if queuedBlock <= blockNumber {
-			return false
-		}
-	}
-	return true
+	return len(s.sortedBlocks) == 0 || s.sortedBlocks[0] > blockNumber
 }
 
-func (s *BlockEventsQueue) RaiseDequeueCeiling(blockNumber uint64) {
+func (s *BlockEventsQueue) RaiseDequeueCeiling(ctx context.Context, blockNumber uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.dequeueCeiling = max(s.dequeueCeiling, blockNumber)
+	s.recordQueueState(ctx)
 }
 
-func (s *BlockEventsQueue) ClearDequeueCeiling() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.dequeueCeiling = math.MaxUint64
-}
-
-func (s *BlockEventsQueue) ensureEntry(blockNumber uint64) *queueEntry {
-	entry, exists := s.entries[blockNumber]
-	if !exists {
-		entry = &queueEntry{
-			data: &interfaces.QueueItem{},
-		}
-		s.entries[blockNumber] = entry
+func (s *BlockEventsQueue) ensureItem(ctx context.Context, blockNumber uint64) *interfaces.QueueItem {
+	if item, exists := s.items[blockNumber]; exists {
+		return item
 	}
 
-	return entry
-}
+	item := &interfaces.QueueItem{}
+	s.items[blockNumber] = item
 
-func (s *BlockEventsQueue) enqueueIfReady(blockNumber uint64, entry *queueEntry) {
-	if entry.enqueued {
-		return
-	}
+	index, _ := slices.BinarySearch(s.sortedBlocks, blockNumber)
+	s.sortedBlocks = slices.Insert(s.sortedBlocks, index, blockNumber)
 
-	if !entry.complete || !entry.hasEvents {
-		return
-	}
-
-	// Gap blocks can become ready after higher live blocks.
-	index := sort.Search(len(s.readyList), func(i int) bool { return s.readyList[i] > blockNumber })
-	s.readyList = slices.Insert(s.readyList, index, blockNumber)
-	entry.enqueued = true
-	delete(s.pendingBlocks, blockNumber)
-}
-
-func (s *BlockEventsQueue) trackPendingBlock(ctx context.Context, blockNumber uint64, entry *queueEntry) {
-	entry.hasEvents = true
-	if entry.enqueued {
-		return
-	}
-	if blockNumber <= s.latestCompletedBlock {
-		entry.complete = true
-		s.enqueueIfReady(blockNumber, entry)
-		return
-	}
-
-	s.pendingBlocks[blockNumber] = entry
-	s.scheduleBlockFinalization(ctx, blockNumber)
-}
-
-func (s *BlockEventsQueue) scheduleBlockFinalization(ctx context.Context, blockNumber uint64) {
 	if blockNumber > s.latestBlockSeen {
 		s.latestBlockSeen = blockNumber
 		s.syncMetrics.RecordHighestBlockWithEvents(ctx, blockNumber)
 	}
 
-	if s.timer != nil {
-		return
-	}
-
-	// The timer outlives the enqueue that scheduled it, so it carries no caller ctx of its own.
-	s.timer = time.AfterFunc(s.getDeliveryBuffer(), func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-
-		s.timer = nil
-
-		completedBlock := s.latestBlockSeen
-		if completedBlock > s.latestCompletedBlock {
-			s.latestCompletedBlock = completedBlock
-		}
-
-		s.completePendingBlocks()
-		s.recordQueueState(context.Background())
-	})
-}
-
-func (s *BlockEventsQueue) getDeliveryBuffer() time.Duration {
-	if s.syncSettings.BlockFinalizationDelay > 0 {
-		return s.syncSettings.BlockFinalizationDelay
-	}
-
-	return defaultBlockFinalizationDelay
-}
-
-func (s *BlockEventsQueue) completePendingBlocks() {
-	if len(s.pendingBlocks) == 0 {
-		return
-	}
-
-	var eligible []uint64
-	for blockNumber := range s.pendingBlocks {
-		if blockNumber <= s.latestCompletedBlock {
-			eligible = append(eligible, blockNumber)
-		}
-	}
-
-	sort.Slice(eligible, func(i, j int) bool {
-		return eligible[i] < eligible[j]
-	})
-
-	for _, blockNumber := range eligible {
-		entry := s.pendingBlocks[blockNumber]
-		if entry == nil {
-			continue
-		}
-
-		entry.complete = true
-		s.enqueueIfReady(blockNumber, entry)
-		delete(s.pendingBlocks, blockNumber)
-	}
+	return item
 }
 
 // recordQueueState must be called with s.mu held; the metrics port is non-reentrant.
 func (s *BlockEventsQueue) recordQueueState(ctx context.Context) {
-	s.syncMetrics.RecordQueueState(ctx, int64(len(s.readyList)), int64(len(s.pendingBlocks)))
+	readyBlocks, found := slices.BinarySearch(s.sortedBlocks, s.dequeueCeiling)
+	if found {
+		readyBlocks++
+	}
+
+	s.syncMetrics.RecordQueueState(ctx, int64(readyBlocks), int64(len(s.sortedBlocks)-readyBlocks))
 }

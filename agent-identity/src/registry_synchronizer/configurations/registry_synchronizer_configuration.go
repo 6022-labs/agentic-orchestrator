@@ -44,6 +44,14 @@ func AddRegistrySynchronizerConfiguration(container *dig.Container) {
 	}
 
 	err = container.Provide(
+		services.NewBlockFinalizer,
+		dig.As(new(interfaces.BlockFinalizerInterface)),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	err = container.Provide(
 		services.NewBlockEventsProcessor,
 		dig.As(new(interfaces.BlockEventsProcessorInterface)),
 	)
