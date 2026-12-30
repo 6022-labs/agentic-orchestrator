@@ -1,7 +1,13 @@
 package interfaces
 
-import "context"
+import (
+	"context"
+
+	"github.com/ethereum/go-ethereum/common"
+)
 
 type BlockEventsGapEnqueuerInterface interface {
-	EnqueueGap(ctx context.Context) error
+	// EnqueueGapSinceCheckpoint must run once the listeners have subscribed.
+	EnqueueGapSinceCheckpoint(ctx context.Context) error
+	EnqueueCollectionsGapSince(ctx context.Context, fromBlock uint64, collectionAddresses []common.Address) error
 }

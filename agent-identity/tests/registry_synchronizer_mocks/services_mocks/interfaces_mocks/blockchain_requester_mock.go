@@ -40,17 +40,32 @@ func (m *MockBlockchainRequesterInterface) EXPECT() *MockBlockchainRequesterInte
 	return m.recorder
 }
 
-// GetCurrentBlockNumber mocks base method.
-func (m *MockBlockchainRequesterInterface) GetCurrentBlockNumber(ctx context.Context) (*uint64, error) {
+// GetLatestBlockNumber mocks base method.
+func (m *MockBlockchainRequesterInterface) GetLatestBlockNumber(ctx context.Context) (*uint64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetCurrentBlockNumber", ctx)
+	ret := m.ctrl.Call(m, "GetLatestBlockNumber", ctx)
 	ret0, _ := ret[0].(*uint64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetCurrentBlockNumber indicates an expected call of GetCurrentBlockNumber.
-func (mr *MockBlockchainRequesterInterfaceMockRecorder) GetCurrentBlockNumber(ctx any) *gomock.Call {
+// GetLatestBlockNumber indicates an expected call of GetLatestBlockNumber.
+func (mr *MockBlockchainRequesterInterfaceMockRecorder) GetLatestBlockNumber(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentBlockNumber", reflect.TypeOf((*MockBlockchainRequesterInterface)(nil).GetCurrentBlockNumber), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestBlockNumber", reflect.TypeOf((*MockBlockchainRequesterInterface)(nil).GetLatestBlockNumber), ctx)
+}
+
+// GetLiveBlockNumber mocks base method.
+func (m *MockBlockchainRequesterInterface) GetLiveBlockNumber(ctx context.Context) (*uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetLiveBlockNumber", ctx)
+	ret0, _ := ret[0].(*uint64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetLiveBlockNumber indicates an expected call of GetLiveBlockNumber.
+func (mr *MockBlockchainRequesterInterfaceMockRecorder) GetLiveBlockNumber(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLiveBlockNumber", reflect.TypeOf((*MockBlockchainRequesterInterface)(nil).GetLiveBlockNumber), ctx)
 }

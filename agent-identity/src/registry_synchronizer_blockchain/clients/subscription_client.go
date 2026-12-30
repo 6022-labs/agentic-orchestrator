@@ -25,6 +25,17 @@ func NewSubscriptionClient(rpcNodeSettings *settings.RpcNodeSettings) *Subscript
 	return &SubscriptionClient{rpcNodeSettings: rpcNodeSettings}
 }
 
+func (c *SubscriptionClient) BlockNumber(ctx context.Context) (uint64, error) {
+	client, err := c.dialed(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.rpcNodeSettings.RequestTimeoutSeconds)*time.Second)
+	defer cancel()
+	return client.BlockNumber(ctx)
+}
+
 func (c *SubscriptionClient) FilterLogs(ctx context.Context, query ethereum.FilterQuery) ([]types.Log, error) {
 	client, err := c.dialed(ctx)
 	if err != nil {

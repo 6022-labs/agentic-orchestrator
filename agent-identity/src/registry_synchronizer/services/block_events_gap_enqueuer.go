@@ -2,8 +2,9 @@ package services
 
 import (
 	"context"
-
 	"fmt"
+	"sync/atomic"
+	"time"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
 	common_repositories "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/repositories"
@@ -11,9 +12,15 @@ import (
 	synchronizer_repositories "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/repositories"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/settings"
+	"github.com/avast/retry-go/v5"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/samber/lo"
 	"go.uber.org/zap"
+)
+
+const (
+	blockReachedRetryDelay    = time.Second
+	blockReachedRetryMaxDelay = 10 * time.Second
 )
 
 type BlockEventsGapEnqueuer struct {
@@ -31,6 +38,8 @@ type BlockEventsGapEnqueuer struct {
 
 	agentCollectionRepository common_repositories.AgentCollectionRepositoryInterface
 	syncCheckpointRepository  synchronizer_repositories.SyncCheckpointRepositoryInterface
+
+	nextBlockAfterGap atomic.Uint64
 }
 
 func NewBlockEventsGapEnqueuer(
@@ -67,10 +76,10 @@ func NewBlockEventsGapEnqueuer(
 	}
 }
 
-func (b *BlockEventsGapEnqueuer) EnqueueGap(ctx context.Context) error {
-	toBlock, err := b.blockchainRequester.GetCurrentBlockNumber(ctx)
+func (b *BlockEventsGapEnqueuer) EnqueueGapSinceCheckpoint(ctx context.Context) error {
+	toBlock, err := b.waitForLiveBlock(ctx, 0)
 	if err != nil {
-		return fmt.Errorf("error getting current block number: %w", err)
+		return err
 	}
 
 	syncCheckpoint, err := b.syncCheckpointRepository.Get(ctx)
@@ -83,15 +92,17 @@ func (b *BlockEventsGapEnqueuer) EnqueueGap(ctx context.Context) error {
 		minimumBlockToStartFrom = syncCheckpoint.Block + 1
 	}
 
-	if *toBlock < minimumBlockToStartFrom {
+	if toBlock < minimumBlockToStartFrom {
 		b.syncMetrics.RecordBackfilledBlocks(ctx, 0)
 		return nil
 	}
 
 	b.logger.Info("Enqueuing block events gap",
 		zap.Uint64("fromBlock", minimumBlockToStartFrom),
-		zap.Uint64("toBlock", *toBlock),
+		zap.Uint64("toBlock", toBlock),
 	)
+
+	b.nextBlockAfterGap.Store(toBlock + 1)
 
 	// Not persisted until dequeued, so carried across windows.
 	knownCollections, err := b.loadKnownCollections(ctx)
@@ -99,25 +110,94 @@ func (b *BlockEventsGapEnqueuer) EnqueueGap(ctx context.Context) error {
 		return err
 	}
 
+	return b.enqueueByWindow(ctx, minimumBlockToStartFrom, toBlock, func(from, to uint64) (int64, error) {
+		return b.enqueueGapWindow(ctx, from, to, knownCollections)
+	})
+}
+
+func (b *BlockEventsGapEnqueuer) EnqueueCollectionsGapSince(
+	ctx context.Context,
+	fromBlock uint64,
+	collectionAddresses []common.Address,
+) error {
+	toBlock, err := b.waitForLiveBlock(ctx, fromBlock)
+	if err != nil {
+		return err
+	}
+
+	fromBlock = max(fromBlock, b.nextBlockAfterGap.Load())
+	if toBlock < fromBlock {
+		return nil
+	}
+
+	b.logger.Info("Enqueuing new collections gap",
+		zap.Uint64("fromBlock", fromBlock),
+		zap.Uint64("toBlock", toBlock),
+		zap.Int("collectionsCount", len(collectionAddresses)),
+	)
+
+	return b.enqueueByWindow(ctx, fromBlock, toBlock, func(from, to uint64) (int64, error) {
+		return b.enqueueCollectionEvents(ctx, from, to, nil, collectionAddresses)
+	})
+}
+
+// waitForLiveBlock also waits for the live node's head, else the events in between are lost.
+func (b *BlockEventsGapEnqueuer) waitForLiveBlock(ctx context.Context, block uint64) (uint64, error) {
+	liveBlock, err := b.blockchainRequester.GetLiveBlockNumber(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error getting live block number: %w", err)
+	}
+
+	return b.waitForBlock(ctx, max(block, *liveBlock))
+}
+
+// waitForBlock never gives up: a restart would meet the same lag.
+func (b *BlockEventsGapEnqueuer) waitForBlock(ctx context.Context, block uint64) (uint64, error) {
+	return retry.NewWithData[uint64](
+		retry.Context(ctx),
+		retry.Attempts(0),
+		retry.Delay(blockReachedRetryDelay),
+		retry.MaxDelay(blockReachedRetryMaxDelay),
+		retry.DelayType(retry.BackOffDelay),
+		retry.LastErrorOnly(true),
+		retry.OnRetry(func(attempt uint, err error) {
+			b.logger.Warn("Waiting for the rpc node to catch up", zap.Uint("attempt", attempt+1), zap.Error(err))
+		}),
+	).Do(func() (uint64, error) {
+		currentBlock, err := b.blockchainRequester.GetLatestBlockNumber(ctx)
+		if err != nil {
+			return 0, retry.Unrecoverable(fmt.Errorf("error getting latest block number: %w", err))
+		}
+		if *currentBlock < block {
+			return 0, fmt.Errorf("the rpc node is at block %d, before block %d", *currentBlock, block)
+		}
+
+		return *currentBlock, nil
+	})
+}
+
+func (b *BlockEventsGapEnqueuer) enqueueByWindow(
+	ctx context.Context,
+	from, to uint64,
+	enqueueWindow func(from, to uint64) (int64, error),
+) error {
 	windowBlocks := b.syncSettings.GapWindowBlocks
-	for windowStart := minimumBlockToStartFrom; ; windowStart += windowBlocks {
-		windowEnd := *toBlock
-		if *toBlock-windowStart >= windowBlocks {
+	for windowStart := from; ; windowStart += windowBlocks {
+		windowEnd := to
+		if to-windowStart >= windowBlocks {
 			windowEnd = windowStart + windowBlocks - 1
 		}
 
-		windowEnqueuedBlocks, err := b.enqueueGapWindow(ctx, windowStart, windowEnd, knownCollections)
+		windowEnqueuedBlocks, err := enqueueWindow(windowStart, windowEnd)
 		if err != nil {
 			return fmt.Errorf("failed to enqueue gap window %d-%d: %w", windowStart, windowEnd, err)
 		}
 		b.syncMetrics.RecordBackfilledBlocks(ctx, windowEnqueuedBlocks)
 
-		if windowEnd == *toBlock {
-			break
+		if windowEnd == to {
+			return nil
 		}
 	}
-
-	return nil
 }
 
 func (b *BlockEventsGapEnqueuer) enqueueGapWindow(
@@ -133,8 +213,22 @@ func (b *BlockEventsGapEnqueuer) enqueueGapWindow(
 	for _, event := range agentCollectionManagerCollectionCreatedEvents {
 		knownCollections[event.CollectionAddress] = struct{}{}
 	}
-	agentCollectionRelatedAddresses := lo.Keys(knownCollections)
 
+	return b.enqueueCollectionEvents(
+		ctx,
+		from,
+		to,
+		agentCollectionManagerCollectionCreatedEvents,
+		lo.Keys(knownCollections),
+	)
+}
+
+func (b *BlockEventsGapEnqueuer) enqueueCollectionEvents(
+	ctx context.Context,
+	from, to uint64,
+	agentCollectionManagerCollectionCreatedEvents []*abi.AgentCollectionsManagerCollectionCreated,
+	agentCollectionRelatedAddresses []common.Address,
+) (int64, error) {
 	mintedEvents, err := b.getAgentCollectionV1Minted(ctx,
 		from,
 		to,

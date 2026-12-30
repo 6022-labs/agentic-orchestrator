@@ -11,20 +11,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-type WhenGettingCurrentBlockNumberTestingSuite struct {
+type WhenGettingLatestBlockNumberTestingSuite struct {
 	fixture *chainFixture
 	sut     *services.BlockchainRequester
 }
 
-func WhenGettingCurrentBlockNumberBeforeEach(t *testing.T) *WhenGettingCurrentBlockNumberTestingSuite {
+func WhenGettingLatestBlockNumberBeforeEach(t *testing.T) *WhenGettingLatestBlockNumberTestingSuite {
 	fixture := newChainFixture(t)
-	return &WhenGettingCurrentBlockNumberTestingSuite{
+	return &WhenGettingLatestBlockNumberTestingSuite{
 		fixture: fixture,
 		sut:     fixture.blockchainRequester(),
 	}
 }
 
-func TestWhenGettingCurrentBlockNumber(t *testing.T) {
+func TestWhenGettingLatestBlockNumber(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Given the node rejects every request", func(t *testing.T) {
@@ -32,13 +32,13 @@ func TestWhenGettingCurrentBlockNumber(t *testing.T) {
 
 		t.Run("Should fail after a single request", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenGettingCurrentBlockNumberBeforeEach(t)
+			suite := WhenGettingLatestBlockNumberBeforeEach(t)
 			client, requests := suite.fixture.flakyHttpClient(
 				[]int32{1, 2, 3, 4, 5, 6, 7, 8},
 				suite.fixture.replyStatus(http.StatusBadRequest),
 			)
 
-			_, err := suite.fixture.blockchainRequesterThrough(client).GetCurrentBlockNumber(context.Background())
+			_, err := suite.fixture.blockchainRequesterThrough(client).GetLatestBlockNumber(context.Background())
 
 			var httpErr rpc.HTTPError
 			if assert.ErrorAs(t, err, &httpErr) {
@@ -53,14 +53,14 @@ func TestWhenGettingCurrentBlockNumber(t *testing.T) {
 
 		t.Run("Should retry and return the head block", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenGettingCurrentBlockNumberBeforeEach(t)
+			suite := WhenGettingLatestBlockNumberBeforeEach(t)
 			client, requests := suite.fixture.flakyHttpClient(
 				[]int32{1},
 				suite.fixture.replyStatus(http.StatusTooManyRequests),
 			)
 
 			blockNumber, err := suite.fixture.blockchainRequesterThrough(client).
-				GetCurrentBlockNumber(context.Background())
+				GetLatestBlockNumber(context.Background())
 
 			assert.NoError(t, err)
 			assert.NotNil(t, blockNumber)
@@ -73,11 +73,11 @@ func TestWhenGettingCurrentBlockNumber(t *testing.T) {
 
 		t.Run("Should retry and return the head block", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenGettingCurrentBlockNumberBeforeEach(t)
+			suite := WhenGettingLatestBlockNumberBeforeEach(t)
 			client, requests := suite.fixture.flakyHttpClient([]int32{1}, suite.fixture.replyJsonRpcError(-32005))
 
 			blockNumber, err := suite.fixture.blockchainRequesterThrough(client).
-				GetCurrentBlockNumber(context.Background())
+				GetLatestBlockNumber(context.Background())
 
 			assert.NoError(t, err)
 			assert.NotNil(t, blockNumber)
@@ -90,11 +90,11 @@ func TestWhenGettingCurrentBlockNumber(t *testing.T) {
 
 		t.Run("Should report the head block", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenGettingCurrentBlockNumberBeforeEach(t)
+			suite := WhenGettingLatestBlockNumberBeforeEach(t)
 			// Parallel tests share the chain, so the head only ever moves forward.
 			minimumBlock := suite.fixture.currentBlock()
 
-			blockNumber, err := suite.sut.GetCurrentBlockNumber(context.Background())
+			blockNumber, err := suite.sut.GetLatestBlockNumber(context.Background())
 
 			assert.NoError(t, err)
 			if assert.NotNil(t, blockNumber) {
@@ -104,14 +104,14 @@ func TestWhenGettingCurrentBlockNumber(t *testing.T) {
 
 		t.Run("Should advance after a new transaction is mined", func(t *testing.T) {
 			t.Parallel()
-			suite := WhenGettingCurrentBlockNumberBeforeEach(t)
+			suite := WhenGettingLatestBlockNumberBeforeEach(t)
 
-			before, err := suite.sut.GetCurrentBlockNumber(context.Background())
+			before, err := suite.sut.GetLatestBlockNumber(context.Background())
 			assert.NoError(t, err)
 
 			suite.fixture.mintAgent("block-number-agent")
 
-			after, err := suite.sut.GetCurrentBlockNumber(context.Background())
+			after, err := suite.sut.GetLatestBlockNumber(context.Background())
 			assert.NoError(t, err)
 			if assert.NotNil(t, before) && assert.NotNil(t, after) {
 				assert.Greater(t, *after, *before)

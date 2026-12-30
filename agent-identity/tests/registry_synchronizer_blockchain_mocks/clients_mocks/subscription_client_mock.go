@@ -42,6 +42,21 @@ func (m *MockSubscriptionClientInterface) EXPECT() *MockSubscriptionClientInterf
 	return m.recorder
 }
 
+// BlockNumber mocks base method.
+func (m *MockSubscriptionClientInterface) BlockNumber(ctx context.Context) (uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BlockNumber", ctx)
+	ret0, _ := ret[0].(uint64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BlockNumber indicates an expected call of BlockNumber.
+func (mr *MockSubscriptionClientInterfaceMockRecorder) BlockNumber(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BlockNumber", reflect.TypeOf((*MockSubscriptionClientInterface)(nil).BlockNumber), ctx)
+}
+
 // FilterLogs mocks base method.
 func (m *MockSubscriptionClientInterface) FilterLogs(ctx context.Context, query ethereum.FilterQuery) ([]types.Log, error) {
 	m.ctrl.T.Helper()
