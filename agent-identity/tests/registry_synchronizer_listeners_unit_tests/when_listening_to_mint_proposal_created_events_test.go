@@ -214,6 +214,33 @@ func TestWhenListeningToMintProposalCreatedEvents(t *testing.T) {
 		})
 	})
 
+	t.Run("Given the connection drops and closes the event channel before the error is read", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should stop listening with the subscription error", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListeningToMintProposalCreatedEventsBeforeEach(t)
+
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionOpened(gomock.Any(), "MintProposalCreated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionError(gomock.Any(), "MintProposalCreated", testChainId)
+			suite.chainEventMetricsMock.EXPECT().
+				RecordSubscriptionClosed(gomock.Any(), "MintProposalCreated", testChainId)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			assert.NoError(t, suite.sut.SubscribeAll(ctx))
+
+			close(suite.events)
+			time.Sleep(20 * time.Millisecond)
+			suite.subscription.errors <- assert.AnError
+
+			assert.ErrorIs(t, suite.sut.Listen(ctx), assert.AnError)
+		})
+	})
+
 	t.Run("Given a previous run that left an error", func(t *testing.T) {
 		t.Parallel()
 

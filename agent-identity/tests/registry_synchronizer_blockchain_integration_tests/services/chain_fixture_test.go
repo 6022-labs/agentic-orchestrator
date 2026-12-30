@@ -78,8 +78,9 @@ func (f *chainFixture) blockchainRequester() *services.BlockchainRequester {
 
 func (f *chainFixture) blockchainRequesterThrough(client *ethclient.Client) *services.BlockchainRequester {
 	return services.NewBlockchainRequester(services.NewBlockchainRequesterParams{
-		Client:          client,
-		RpcNodeSettings: f.rpcNodeSettings(),
+		Client:             client,
+		SubscriptionClient: f.wsClient,
+		RpcNodeSettings:    f.rpcNodeSettings(),
 	})
 }
 

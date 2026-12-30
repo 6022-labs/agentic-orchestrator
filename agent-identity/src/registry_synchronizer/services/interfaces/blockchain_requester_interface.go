@@ -3,5 +3,7 @@ package interfaces
 import "context"
 
 type BlockchainRequesterInterface interface {
-	GetCurrentBlockNumber(ctx context.Context) (*uint64, error)
+	GetLatestBlockNumber(ctx context.Context) (*uint64, error)
+	// GetLiveBlockNumber is the WebSocket node's head, which may be ahead of the latest.
+	GetLiveBlockNumber(ctx context.Context) (*uint64, error)
 }

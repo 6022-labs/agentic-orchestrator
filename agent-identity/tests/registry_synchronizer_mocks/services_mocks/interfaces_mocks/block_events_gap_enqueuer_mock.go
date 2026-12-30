@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	common "github.com/ethereum/go-ethereum/common"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -40,16 +41,30 @@ func (m *MockBlockEventsGapEnqueuerInterface) EXPECT() *MockBlockEventsGapEnqueu
 	return m.recorder
 }
 
-// EnqueueGap mocks base method.
-func (m *MockBlockEventsGapEnqueuerInterface) EnqueueGap(ctx context.Context) error {
+// EnqueueCollectionsGapSince mocks base method.
+func (m *MockBlockEventsGapEnqueuerInterface) EnqueueCollectionsGapSince(ctx context.Context, fromBlock uint64, collectionAddresses []common.Address) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "EnqueueGap", ctx)
+	ret := m.ctrl.Call(m, "EnqueueCollectionsGapSince", ctx, fromBlock, collectionAddresses)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// EnqueueGap indicates an expected call of EnqueueGap.
-func (mr *MockBlockEventsGapEnqueuerInterfaceMockRecorder) EnqueueGap(ctx any) *gomock.Call {
+// EnqueueCollectionsGapSince indicates an expected call of EnqueueCollectionsGapSince.
+func (mr *MockBlockEventsGapEnqueuerInterfaceMockRecorder) EnqueueCollectionsGapSince(ctx, fromBlock, collectionAddresses any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnqueueGap", reflect.TypeOf((*MockBlockEventsGapEnqueuerInterface)(nil).EnqueueGap), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnqueueCollectionsGapSince", reflect.TypeOf((*MockBlockEventsGapEnqueuerInterface)(nil).EnqueueCollectionsGapSince), ctx, fromBlock, collectionAddresses)
+}
+
+// EnqueueGapSinceCheckpoint mocks base method.
+func (m *MockBlockEventsGapEnqueuerInterface) EnqueueGapSinceCheckpoint(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnqueueGapSinceCheckpoint", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// EnqueueGapSinceCheckpoint indicates an expected call of EnqueueGapSinceCheckpoint.
+func (mr *MockBlockEventsGapEnqueuerInterfaceMockRecorder) EnqueueGapSinceCheckpoint(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnqueueGapSinceCheckpoint", reflect.TypeOf((*MockBlockEventsGapEnqueuerInterface)(nil).EnqueueGapSinceCheckpoint), ctx)
 }

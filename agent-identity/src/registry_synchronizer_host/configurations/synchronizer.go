@@ -56,7 +56,7 @@ func (app *Synchronizer) Start(ctx context.Context) error {
 		}(listener)
 	}
 
-	err := app.blockEventsGapEnqueuer.EnqueueGap(ctx)
+	err := app.blockEventsGapEnqueuer.EnqueueGapSinceCheckpoint(ctx)
 	if err != nil {
 		app.logger.Error("Error syncing", zap.Error(err))
 		return err

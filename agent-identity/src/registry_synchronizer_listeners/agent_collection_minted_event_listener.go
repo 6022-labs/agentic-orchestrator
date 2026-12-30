@@ -154,7 +154,9 @@ func (listener *AgentCollectionMintedListener) startSubscriptionHandler(ctx cont
 			select {
 			case event, ok := <-eventChan:
 				if !ok {
-					return
+					// Wait for the subscription error.
+					eventChan = nil
+					continue
 				}
 				if event == nil {
 					continue

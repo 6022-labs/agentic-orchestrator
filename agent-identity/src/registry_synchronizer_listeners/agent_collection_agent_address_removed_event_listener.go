@@ -158,7 +158,9 @@ func (listener *AgentCollectionAgentAddressRemovedListener) startSubscriptionHan
 			select {
 			case event, ok := <-eventChan:
 				if !ok {
-					return
+					// Wait for the subscription error.
+					eventChan = nil
+					continue
 				}
 				if event == nil {
 					continue

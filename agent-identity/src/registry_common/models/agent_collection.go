@@ -12,7 +12,7 @@ type AgentCollection struct {
 	Name      string     `gorm:"type:string;not null"                        json:"name"`
 	Symbol    string     `gorm:"type:string;not null"                        json:"symbol"`
 	UpdatedAt time.Time  `gorm:"type:timestamp;not null"                     json:"updatedAt"`
-	CreatedAt time.Time  `gorm:"type:timestamp;not null"                     json:"createdAt"`
+	CreatedAt time.Time  `gorm:"<-:create;type:timestamp;not null"           json:"createdAt"`
 	DeletedAt *time.Time `gorm:"type:timestamp"                              json:"deletedAt"`
 }
 

@@ -14,7 +14,9 @@ import (
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services/interfaces"
 	traces_interfaces "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/traces/interfaces"
 	"github.com/avast/retry-go/v5"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
+	"github.com/samber/lo"
 	"go.uber.org/dig"
 	"go.uber.org/zap"
 )
@@ -47,6 +49,8 @@ type BlockEventsProcessor struct {
 	agentCollectionManagerCollectionCreatedHandler interfaces.CollectionCreatedEventHandlerInterface
 
 	onBlockProcessedHandlers []interfaces.OnBlockProcessedHandlerInterface
+
+	blockEventsGapEnqueuer interfaces.BlockEventsGapEnqueuerInterface
 }
 
 type NewBlockEventsProcessorParams struct {
@@ -73,6 +77,8 @@ type NewBlockEventsProcessorParams struct {
 	AgentCollectionManagerCollectionCreatedHandler interfaces.CollectionCreatedEventHandlerInterface
 
 	OnBlockProcessedHandlers []interfaces.OnBlockProcessedHandlerInterface `group:"on_block_processed_handlers"`
+
+	BlockEventsGapEnqueuer interfaces.BlockEventsGapEnqueuerInterface
 }
 
 func NewBlockEventsProcessor(
@@ -100,6 +106,8 @@ func NewBlockEventsProcessor(
 		agentCollectionManagerCollectionCreatedHandler: params.AgentCollectionManagerCollectionCreatedHandler,
 
 		onBlockProcessedHandlers: params.OnBlockProcessedHandlers,
+
+		blockEventsGapEnqueuer: params.BlockEventsGapEnqueuer,
 	}
 }
 
@@ -234,7 +242,12 @@ func (p *BlockEventsProcessor) processBlock(
 			return fmt.Errorf("failed to sync agent wallet removed events at block %d: %w", blockNumber, err)
 		}
 
-		if err := p.saveOrUpdateSyncCheckpoint(ctx, blockNumber); err != nil {
+		// A restart must read this block again for its new collections.
+		checkpointBlock := blockNumber
+		if len(item.AgentCollectionsManagerCollectionCreatedEvents) > 0 && blockNumber > 0 {
+			checkpointBlock--
+		}
+		if err := p.saveOrUpdateSyncCheckpoint(ctx, checkpointBlock); err != nil {
 			return err
 		}
 
@@ -256,9 +269,40 @@ func (p *BlockEventsProcessor) processBlock(
 		handler.OnBlockProcessed(ctx, blockNumber)
 	}
 
+	if err := p.enqueueNewCollectionsGap(
+		ctx,
+		blockNumber,
+		item.AgentCollectionsManagerCollectionCreatedEvents,
+	); err != nil {
+		return err
+	}
+
 	p.logger.Info("Processed block events successfully",
 		zap.Uint64("blockNumber", blockNumber),
 	)
+
+	return nil
+}
+
+// enqueueNewCollectionsGap must run once the listeners have resubscribed.
+func (p *BlockEventsProcessor) enqueueNewCollectionsGap(
+	ctx context.Context,
+	blockNumber uint64,
+	events []*abi.AgentCollectionsManagerCollectionCreated,
+) error {
+	if len(events) == 0 {
+		return nil
+	}
+
+	collectionAddresses := lo.Map(
+		events,
+		func(event *abi.AgentCollectionsManagerCollectionCreated, _ int) common.Address {
+			return event.CollectionAddress
+		},
+	)
+	if err := p.blockEventsGapEnqueuer.EnqueueCollectionsGapSince(ctx, blockNumber, collectionAddresses); err != nil {
+		return fmt.Errorf("failed to enqueue the new collections gap: %w", err)
+	}
 
 	return nil
 }

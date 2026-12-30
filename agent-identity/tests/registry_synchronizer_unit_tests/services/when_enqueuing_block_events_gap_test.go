@@ -4,8 +4,11 @@ import (
 	"context"
 
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/abi"
+	common_models "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_common/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/models"
 	"github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/services"
 	synchronizer_settings "github.com/6022-labs/agentic-orchestrator/agent-identity/src/registry_synchronizer/settings"
@@ -83,9 +86,14 @@ func WhenEnqueuingBlockEventsGapBeforeEach(t *testing.T) *WhenEnqueuingBlockEven
 	}
 }
 
+func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectSubscribedHead(block uint64) {
+	suite.mockBlockchainRequester.EXPECT().GetLiveBlockNumber(gomock.Any()).Return(&block, nil).Times(1)
+}
+
 func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectHeadAndCheckpoint(toBlock uint64) {
+	suite.expectSubscribedHead(toBlock)
 	suite.mockBlockchainRequester.EXPECT().
-		GetCurrentBlockNumber(gomock.Any()).
+		GetLatestBlockNumber(gomock.Any()).
 		Return(&toBlock, nil).
 		Times(1)
 
@@ -103,34 +111,61 @@ func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectCollectionQueries(ti
 }
 
 func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectNonMintedCollectionQueries(times int) {
+	suite.expectNonMintedQueriesOf(gomock.Any(), gomock.Any(), gomock.Any(), times)
+}
+
+func (suite *WhenEnqueuingBlockEventsGapTestingSuite) expectNonMintedQueriesOf(from, to, addresses any, times int) {
 	requester := suite.mockAgentCollectionBlockchainRequester.EXPECT()
-	requester.GetAgentCollectionV1TransferEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1TransferEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1AgentImageUpdatedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1AgentImageUpdatedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1AgentImageRemovedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1AgentImageRemovedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1AgentAttributeUpdatedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1AgentAttributeUpdatedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1AgentAddressAddedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1AgentAddressAddedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1AgentAddressRemovedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1AgentAddressRemovedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1MintProposalCreatedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1MintProposalCreatedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
-	requester.GetAgentCollectionV1MintProposalRemovedEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+	requester.GetAgentCollectionV1MintProposalRemovedEvent(gomock.Any(), from, to, addresses).
 		Return(nil, nil).Times(times)
 }
 
 func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 	t.Parallel()
 
-	t.Run("Given getting current block number fails", func(t *testing.T) {
+	t.Run("Given getting live block number fails", func(t *testing.T) {
 		t.Parallel()
 
 		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
 			suite.mockBlockchainRequester.EXPECT().
-				GetCurrentBlockNumber(gomock.Any()).
+				GetLiveBlockNumber(gomock.Any()).
+				Return(nil, assert.AnError).
+				Times(1)
+		}
+
+		t.Run("Should return an error", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenEnqueuingBlockEventsGapBeforeEach(t)
+			initSuite(suite)
+
+			err := suite.sut.EnqueueGapSinceCheckpoint(context.Background())
+
+			assert.ErrorIs(t, err, assert.AnError)
+			assert.ErrorContains(t, err, "error getting live block number")
+		})
+	})
+
+	t.Run("Given getting latest block number fails", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
+			suite.expectSubscribedHead(200)
+			suite.mockBlockchainRequester.EXPECT().
+				GetLatestBlockNumber(gomock.Any()).
 				Return(nil, assert.AnError).
 				Times(1)
 		}
@@ -140,10 +175,38 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
-			assert.NotNil(t, err)
-			assert.ErrorContains(t, err, "error getting current block number")
+			assert.ErrorIs(t, err, assert.AnError)
+			assert.ErrorContains(t, err, "error getting latest block number")
+		})
+	})
+
+	t.Run("Given the context ends before the node reaches the live block", func(t *testing.T) {
+		t.Parallel()
+
+		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
+			block := uint64(104)
+			suite.expectSubscribedHead(105)
+			suite.mockBlockchainRequester.EXPECT().
+				GetLatestBlockNumber(gomock.Any()).
+				Return(&block, nil).
+				MinTimes(11)
+		}
+
+		t.Run("Should return the context error", func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				suite := WhenEnqueuingBlockEventsGapBeforeEach(t)
+				initSuite(suite)
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+
+				err := suite.sut.EnqueueGapSinceCheckpoint(ctx)
+
+				assert.ErrorIs(t, err, context.DeadlineExceeded)
+			})
 		})
 	})
 
@@ -152,8 +215,9 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 
 		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
 			toBlock := uint64(200)
+			suite.expectSubscribedHead(toBlock)
 			suite.mockBlockchainRequester.EXPECT().
-				GetCurrentBlockNumber(gomock.Any()).
+				GetLatestBlockNumber(gomock.Any()).
 				Return(&toBlock, nil).
 				Times(1)
 
@@ -168,9 +232,9 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
-			assert.NotNil(t, err)
+			assert.ErrorIs(t, err, assert.AnError)
 			assert.ErrorContains(t, err, "failed to get sync checkpoint")
 		})
 	})
@@ -180,8 +244,9 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 
 		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
 			toBlock := uint64(149)
+			suite.expectSubscribedHead(toBlock)
 			suite.mockBlockchainRequester.EXPECT().
-				GetCurrentBlockNumber(gomock.Any()).
+				GetLatestBlockNumber(gomock.Any()).
 				Return(&toBlock, nil).
 				Times(1)
 
@@ -198,7 +263,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.Nil(t, err)
 		})
@@ -221,7 +286,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.ErrorIs(t, err, assert.AnError)
 			assert.ErrorContains(t, err, "failed to get agent collections from database")
@@ -250,7 +315,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.ErrorIs(t, err, assert.AnError)
 			assert.ErrorContains(t, err, "failed to get agent collections manager collection created events")
@@ -283,7 +348,48 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
 			initSuite(basics)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
+
+			assert.Nil(t, err)
+		})
+	})
+
+	t.Run("Given a sync checkpoint and a collection already in the database", func(t *testing.T) {
+		t.Parallel()
+
+		collectionAddress := common_tests.RandomEthAddress()
+
+		initSuite := func(suite *WhenEnqueuingBlockEventsGapTestingSuite) {
+			toBlock := uint64(155)
+			suite.expectSubscribedHead(toBlock)
+			suite.mockBlockchainRequester.EXPECT().GetLatestBlockNumber(gomock.Any()).Return(&toBlock, nil).Times(1)
+			suite.mockSyncCheckpointRepository.EXPECT().
+				Get(gomock.Any()).
+				Return(&models.SyncCheckpoint{Block: 150}, nil).
+				Times(1)
+			suite.mockAgentCollectionRepository.EXPECT().
+				GetAll(gomock.Any()).
+				Return([]*common_models.AgentCollection{{Address: collectionAddress.Hex()}}, nil).
+				Times(1)
+			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(1)
+		}
+
+		t.Run("Should query its events right after the checkpoint", func(t *testing.T) {
+			t.Parallel()
+			basics := WhenEnqueuingBlockEventsGapBeforeEach(t)
+			initSuite(basics)
+			addresses := []common.Address{collectionAddress}
+			basics.mockAgentCollectionsManagerBlockchainRequester.EXPECT().
+				GetAgentCollectionsManagerCollectionCreatedEvent(gomock.Any(), uint64(151), uint64(155)).
+				Return(nil, nil).
+				Times(1)
+			basics.mockAgentCollectionBlockchainRequester.EXPECT().
+				GetAgentCollectionV1MintedEvent(gomock.Any(), uint64(151), uint64(155), addresses).
+				Return(nil, nil).
+				Times(1)
+			basics.expectNonMintedQueriesOf(uint64(151), uint64(155), addresses, 1)
+
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.Nil(t, err)
 		})
@@ -319,7 +425,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 					Return(nil, nil).Times(1),
 			)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.Nil(t, err)
 		})
@@ -380,7 +486,7 @@ func TestWhenEnqueuingBlockEventsGap(t *testing.T) {
 				Return(nil, nil).
 				Times(1)
 
-			err := basics.sut.EnqueueGap(context.Background())
+			err := basics.sut.EnqueueGapSinceCheckpoint(context.Background())
 
 			assert.Nil(t, err)
 		})
