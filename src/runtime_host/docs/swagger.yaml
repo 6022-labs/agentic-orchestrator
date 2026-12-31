@@ -1,0 +1,910 @@
+basePath: /internal
+definitions:
+  enums.AgentPromptTemplateKey:
+    enum:
+    - clone-system
+    - clone-default
+    - facilitator-system
+    - facilitator-default
+    - facilitator-conclude
+    - expert-system
+    - expert-default
+    - expert-context-found
+    - expert-context-not-found
+    type: string
+    x-enum-varnames:
+    - AgentPromptTemplateKeyCloneSystem
+    - AgentPromptTemplateKeyCloneDefault
+    - AgentPromptTemplateKeyFacilitatorSystem
+    - AgentPromptTemplateKeyFacilitatorDefault
+    - AgentPromptTemplateKeyFacilitatorConclude
+    - AgentPromptTemplateKeyExpertSystem
+    - AgentPromptTemplateKeyExpertDefault
+    - AgentPromptTemplateKeyExpertContextFound
+    - AgentPromptTemplateKeyExpertContextNotFound
+  enums.ConversationStatus:
+    enum:
+    - active
+    - concluded
+    type: string
+    x-enum-varnames:
+    - ConversationStatusActive
+    - ConversationStatusConcluded
+  errors.BadRequestError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.InternalError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.NotFoundError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.UnavailableError:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  errors.ValidationError:
+    properties:
+      field:
+        type: string
+      message:
+        type: string
+    type: object
+  requests.SaveAgentPromptTemplateRequest:
+    properties:
+      content:
+        type: string
+    type: object
+  requests.SetWalletOwnershipToSlackUserRequest:
+    properties:
+      challenge:
+        type: string
+      walletAddress:
+        type: string
+    type: object
+  responses.AgentCollectionResponse:
+    properties:
+      address:
+        type: string
+      name:
+        type: string
+      symbol:
+        type: string
+    type: object
+  responses.AgentPromptTemplateResponse:
+    properties:
+      collectionAddress:
+        type: string
+      collectionTokenId:
+        type: integer
+      content:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      key:
+        $ref: '#/definitions/enums.AgentPromptTemplateKey'
+      updatedAt:
+        type: string
+    type: object
+  responses.AgentResponse:
+    properties:
+      addresses:
+        additionalProperties:
+          type: string
+        type: object
+      attributes:
+        additionalProperties:
+          type: string
+        type: object
+      cloneOf:
+        type: integer
+      collectionAddress:
+        type: string
+      collectionTokenId:
+        type: integer
+      creator:
+        type: string
+      ensDomain:
+        type: string
+      id:
+        type: string
+      images:
+        additionalProperties:
+          type: string
+        type: object
+      name:
+        type: string
+      owner:
+        type: string
+      proposalId:
+        type: integer
+    type: object
+  responses.AgentUrlResponse:
+    properties:
+      url:
+        type: string
+    type: object
+  responses.ConversationMessageResponse:
+    properties:
+      content:
+        type: string
+      conversationId:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      participantId:
+        type: string
+    type: object
+  responses.ConversationResponse:
+    properties:
+      bridgeId:
+        type: string
+      concludedAt:
+        type: string
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      status:
+        $ref: '#/definitions/enums.ConversationStatus'
+      unconcludedAt:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  responses.ListAgentsResponse:
+    properties:
+      agents:
+        items:
+          $ref: '#/definitions/responses.AgentResponse'
+        type: array
+      elementsPerPage:
+        type: integer
+      page:
+        type: integer
+      totalElements:
+        type: integer
+    type: object
+  responses.ListConversationsResponse:
+    properties:
+      conversations:
+        items:
+          $ref: '#/definitions/responses.ConversationResponse'
+        type: array
+      elementsPerPage:
+        type: integer
+      page:
+        type: integer
+      totalElements:
+        type: integer
+    type: object
+  responses.ParticipantResponse:
+    properties:
+      collectionAddress:
+        type: string
+      collectionTokenId:
+        type: integer
+      createdAt:
+        type: string
+      displayName:
+        type: string
+      ensDomain:
+        type: string
+      id:
+        type: string
+      isProcessing:
+        type: boolean
+      lastProcessedAt:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  responses.RemoteAgentCardEndpointsResponse:
+    properties:
+      chatCompletions:
+        type: string
+      responses:
+        type: string
+    type: object
+  responses.RemoteAgentCardResponse:
+    properties:
+      endpoints:
+        $ref: '#/definitions/responses.RemoteAgentCardEndpointsResponse'
+      ensDomain:
+        type: string
+      name:
+        type: string
+      paymentMethods:
+        items:
+          type: string
+        type: array
+      protocol:
+        type: string
+      protocolVersion:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Internal API, called by the gateway only and mounted under /internal.
+  title: Agentic Orchestrator Runtime API
+  version: "1.0"
+paths:
+  /agent-collections:
+    get:
+      description: Retrieves all available agent collections
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/responses.AgentCollectionResponse'
+            type: array
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: List agent collections
+      tags:
+      - AgentCollection
+  /agent/{agentCollectionAddress}/{agentCollectionTokenId}:
+    get:
+      description: Retrieves details of a specific agent by collection address and
+        token ID
+      parameters:
+      - description: Agent collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        type: string
+      - description: Agent collection token ID
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AgentResponse'
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: agent_not_found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Get agent
+      tags:
+      - Agent
+  /agents:
+    get:
+      description: Retrieves a paginated list of agents with optional filtering
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        type: integer
+      - description: Elements per page
+        in: query
+        name: elementsPerPage
+        type: integer
+      - description: Sort direction (asc, desc)
+        in: query
+        name: sortDirection
+        type: string
+      - description: Sort by field
+        in: query
+        name: sortBy
+        type: string
+      - description: Filter on mint state (true = minted only, false = proposals only)
+        in: query
+        name: isMinted
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.ListAgentsResponse'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: List agents
+      tags:
+      - Agent
+  /agents/{collectionAddress}/{collectionTokenId}/prompt-templates/{key}:
+    get:
+      description: Returns the agent-scoped prompt template for the given key.
+      parameters:
+      - description: Agent collection address
+        in: path
+        name: collectionAddress
+        required: true
+        type: string
+      - description: Agent collection token id
+        in: path
+        name: collectionTokenId
+        required: true
+        type: string
+      - description: Prompt template key
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AgentPromptTemplateResponse'
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Get Agent Prompt Template
+      tags:
+      - Prompt Templates
+    post:
+      consumes:
+      - application/json
+      description: Creates or overwrites the agent-scoped prompt template for the
+        given key.
+      parameters:
+      - description: Agent collection address
+        in: path
+        name: collectionAddress
+        required: true
+        type: string
+      - description: Agent collection token id
+        in: path
+        name: collectionTokenId
+        required: true
+        type: string
+      - description: Prompt template key
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: Save Agent Prompt Template Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.SaveAgentPromptTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AgentPromptTemplateResponse'
+        "400":
+          description: invalid_body or invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Save Agent Prompt Template
+      tags:
+      - Prompt Templates
+  /channels/slack/wallet-ownership:
+    post:
+      consumes:
+      - application/json
+      description: Confirms wallet ownership for a Slack user by providing a signed
+        challenge
+      parameters:
+      - description: Wallet ownership verification
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/requests.SetWalletOwnershipToSlackUserRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Set wallet ownership to Slack user
+      tags:
+      - Wallet
+  /channels/slack/webhooks/commands/add-agent-to-channel:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Handles the Slack command to add an agent to a channel by collection
+        address and token ID
+      parameters:
+      - description: Slack channel ID
+        in: formData
+        name: channel_id
+        required: true
+        type: string
+      - description: 'Command text: [collection address] [token ID]'
+        in: formData
+        name: text
+        required: true
+        type: string
+      - description: Slack user ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: 'Ephemeral reply: success, usage hint on malformed text, or
+            failure notice'
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+      summary: Add agent to channel
+      tags:
+      - Command
+  /channels/slack/webhooks/commands/list-agents-in-channel:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Handles the Slack command to list all agents in a channel
+      parameters:
+      - description: Slack channel ID
+        in: formData
+        name: channel_id
+        required: true
+        type: string
+      - description: Command text
+        in: formData
+        name: text
+        type: string
+      - description: Slack user ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: JSON list of agents, or failure notice
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+      summary: List agents in channel
+      tags:
+      - Command
+  /channels/slack/webhooks/commands/pair-slack-user-to-human-agent:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Handles the Slack command to pair a Slack user with a human agent
+        by collection address and token ID
+      parameters:
+      - description: Slack channel ID
+        in: formData
+        name: channel_id
+        required: true
+        type: string
+      - description: 'Command text: [slack user ID] [collection address] [token ID]'
+        in: formData
+        name: text
+        required: true
+        type: string
+      - description: Slack user ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: 'Ephemeral reply: success, usage hint on malformed text, or
+            failure notice'
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+      summary: Pair Slack user to human agent
+      tags:
+      - Command
+  /channels/slack/webhooks/commands/remove-agent-from-channel:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Handles the Slack command to remove an agent from a channel by
+        collection address and token ID
+      parameters:
+      - description: Slack channel ID
+        in: formData
+        name: channel_id
+        required: true
+        type: string
+      - description: 'Command text: [collection address] [token ID]'
+        in: formData
+        name: text
+        required: true
+        type: string
+      - description: Slack user ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: 'Ephemeral reply: success, usage hint on malformed text, or
+            failure notice'
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+      summary: Remove agent from channel
+      tags:
+      - Command
+  /channels/slack/webhooks/commands/verify-wallet-ownership:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Handles the Slack command to initiate wallet ownership verification
+        for a user
+      parameters:
+      - description: Slack channel ID
+        in: formData
+        name: channel_id
+        required: true
+        type: string
+      - description: Command text
+        in: formData
+        name: text
+        type: string
+      - description: Slack user ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: Verification response, or failure notice
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+      summary: Verify wallet ownership
+      tags:
+      - Command
+  /channels/slack/webhooks/events:
+    post:
+      consumes:
+      - application/json
+      description: Receives and dispatches Slack event callbacks including messages,
+        channel events, and URL verification
+      parameters:
+      - description: Slack event payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "400":
+          description: invalid_body
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Handle Slack event
+      tags:
+      - Event
+  /conversations:
+    get:
+      description: Returns conversations sorted by most recently updated, paginated.
+      parameters:
+      - description: Page (1-based)
+        in: query
+        name: page
+        type: integer
+      - description: Elements per page (max 100)
+        in: query
+        name: elementsPerPage
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.ListConversationsResponse'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: List Conversations
+      tags:
+      - Conversations
+  /conversations/{id}:
+    get:
+      description: Returns a conversation by id.
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.ConversationResponse'
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Get Conversation
+      tags:
+      - Conversations
+  /conversations/{id}/force-conclude:
+    post:
+      description: Marks the conversation as concluded immediately, bypassing the
+        swarm timers.
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+          schema:
+            type: string
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Force Conclude Conversation
+      tags:
+      - Conversations
+  /conversations/{id}/messages:
+    get:
+      description: Returns every message of the conversation in chronological order.
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/responses.ConversationMessageResponse'
+            type: array
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: Get Conversation Messages
+      tags:
+      - Conversations
+  /conversations/{id}/participants:
+    get:
+      description: Returns every participant attached to the conversation.
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/responses.ParticipantResponse'
+            type: array
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errors.NotFoundError'
+        "500":
+          description: internal_error
+          schema:
+            $ref: '#/definitions/errors.InternalError'
+      summary: List Conversation Participants
+      tags:
+      - Conversations
+  /ready:
+    get:
+      responses:
+        "204":
+          description: No Content
+      summary: Runtime readiness
+      tags:
+      - readiness
+  /remote-agents/{ensDomain}/card:
+    get:
+      description: Resolves the agent's runtime from the AgentEnsRegistry and returns
+        its cached /.well-known/6022 card.
+      parameters:
+      - description: Agent ENS domain
+        in: path
+        name: ensDomain
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.RemoteAgentCardResponse'
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "502":
+          description: agent_node_unreachable
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      summary: Get Agent Node Card
+      tags:
+      - Agent Cards
+  /remote-agents/{ensDomain}/url:
+    get:
+      description: Resolves the agent's node URL from its ENS url text record in the
+        AgentEnsRegistry.
+      parameters:
+      - description: Agent ENS domain
+        in: path
+        name: ensDomain
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/responses.AgentUrlResponse'
+        "400":
+          description: invalid_params
+          schema:
+            $ref: '#/definitions/errors.BadRequestError'
+        "502":
+          description: agent_url_unresolved
+          schema:
+            $ref: '#/definitions/errors.UnavailableError'
+      summary: Get Agent Node URL
+      tags:
+      - Agent Urls
+securityDefinitions:
+  CallerId:
+    description: Caller the gateway authenticated. Sent on every authenticated call;
+      no route reads it yet.
+    in: header
+    name: X-Caller-Id
+    type: apiKey
+swagger: "2.0"

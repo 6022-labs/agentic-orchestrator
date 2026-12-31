@@ -1,0 +1,1671 @@
+{
+    "components": {
+        "schemas": {
+            "enums.AgentPromptTemplateKey": {
+                "enum": [
+                    "clone-system",
+                    "clone-default",
+                    "facilitator-system",
+                    "facilitator-default",
+                    "facilitator-conclude",
+                    "expert-system",
+                    "expert-default",
+                    "expert-context-found",
+                    "expert-context-not-found"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "AgentPromptTemplateKeyCloneSystem",
+                    "AgentPromptTemplateKeyCloneDefault",
+                    "AgentPromptTemplateKeyFacilitatorSystem",
+                    "AgentPromptTemplateKeyFacilitatorDefault",
+                    "AgentPromptTemplateKeyFacilitatorConclude",
+                    "AgentPromptTemplateKeyExpertSystem",
+                    "AgentPromptTemplateKeyExpertDefault",
+                    "AgentPromptTemplateKeyExpertContextFound",
+                    "AgentPromptTemplateKeyExpertContextNotFound"
+                ]
+            },
+            "enums.ConversationStatus": {
+                "enum": [
+                    "active",
+                    "concluded"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "ConversationStatusActive",
+                    "ConversationStatusConcluded"
+                ]
+            },
+            "errors.BadRequestError": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "errors.InternalError": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "errors.NotFoundError": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "errors.UnavailableError": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "errors.ValidationError": {
+                "properties": {
+                    "field": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "requests.SaveAgentPromptTemplateRequest": {
+                "properties": {
+                    "content": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "requests.SetWalletOwnershipToSlackUserRequest": {
+                "properties": {
+                    "challenge": {
+                        "type": "string"
+                    },
+                    "walletAddress": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.AgentCollectionResponse": {
+                "properties": {
+                    "address": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "symbol": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.AgentPromptTemplateResponse": {
+                "properties": {
+                    "collectionAddress": {
+                        "type": "string"
+                    },
+                    "collectionTokenId": {
+                        "type": "integer"
+                    },
+                    "content": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "$ref": "#/components/schemas/enums.AgentPromptTemplateKey"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.AgentResponse": {
+                "properties": {
+                    "addresses": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "attributes": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "cloneOf": {
+                        "type": "integer"
+                    },
+                    "collectionAddress": {
+                        "type": "string"
+                    },
+                    "collectionTokenId": {
+                        "type": "integer"
+                    },
+                    "creator": {
+                        "type": "string"
+                    },
+                    "ensDomain": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "images": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "owner": {
+                        "type": "string"
+                    },
+                    "proposalId": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.AgentUrlResponse": {
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.ConversationMessageResponse": {
+                "properties": {
+                    "content": {
+                        "type": "string"
+                    },
+                    "conversationId": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "participantId": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.ConversationResponse": {
+                "properties": {
+                    "bridgeId": {
+                        "type": "string"
+                    },
+                    "concludedAt": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/enums.ConversationStatus"
+                    },
+                    "unconcludedAt": {
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.ListAgentsResponse": {
+                "properties": {
+                    "agents": {
+                        "items": {
+                            "$ref": "#/components/schemas/responses.AgentResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "elementsPerPage": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "totalElements": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.ListConversationsResponse": {
+                "properties": {
+                    "conversations": {
+                        "items": {
+                            "$ref": "#/components/schemas/responses.ConversationResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "elementsPerPage": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "totalElements": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.ParticipantResponse": {
+                "properties": {
+                    "collectionAddress": {
+                        "type": "string"
+                    },
+                    "collectionTokenId": {
+                        "type": "integer"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "ensDomain": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "isProcessing": {
+                        "type": "boolean"
+                    },
+                    "lastProcessedAt": {
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.RemoteAgentCardEndpointsResponse": {
+                "properties": {
+                    "chatCompletions": {
+                        "type": "string"
+                    },
+                    "responses": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "responses.RemoteAgentCardResponse": {
+                "properties": {
+                    "endpoints": {
+                        "$ref": "#/components/schemas/responses.RemoteAgentCardEndpointsResponse"
+                    },
+                    "ensDomain": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "paymentMethods": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "protocol": {
+                        "type": "string"
+                    },
+                    "protocolVersion": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "CallerId": {
+                "description": "Caller the gateway authenticated. Sent on every authenticated call; no route reads it yet.",
+                "in": "header",
+                "name": "X-Caller-Id",
+                "type": "apiKey"
+            }
+        }
+    },
+    "info": {
+        "description": "Internal API, called by the gateway only and mounted under /internal.",
+        "title": "Agentic Orchestrator Runtime API",
+        "version": "1.0"
+    },
+    "externalDocs": {
+        "description": "",
+        "url": ""
+    },
+    "paths": {
+        "/agent-collections": {
+            "get": {
+                "description": "Retrieves all available agent collections",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/responses.AgentCollectionResponse"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "List agent collections",
+                "tags": [
+                    "AgentCollection"
+                ]
+            }
+        },
+        "/agent/{agentCollectionAddress}/{agentCollectionTokenId}": {
+            "get": {
+                "description": "Retrieves details of a specific agent by collection address and token ID",
+                "parameters": [
+                    {
+                        "description": "Agent collection address",
+                        "in": "path",
+                        "name": "agentCollectionAddress",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Agent collection token ID",
+                        "in": "path",
+                        "name": "agentCollectionTokenId",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.AgentResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "agent_not_found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Get agent",
+                "tags": [
+                    "Agent"
+                ]
+            }
+        },
+        "/agents": {
+            "get": {
+                "description": "Retrieves a paginated list of agents with optional filtering",
+                "parameters": [
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Elements per page",
+                        "in": "query",
+                        "name": "elementsPerPage",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Sort direction (asc, desc)",
+                        "in": "query",
+                        "name": "sortDirection",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Sort by field",
+                        "in": "query",
+                        "name": "sortBy",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Filter on mint state (true = minted only, false = proposals only)",
+                        "in": "query",
+                        "name": "isMinted",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.ListAgentsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_query"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "List agents",
+                "tags": [
+                    "Agent"
+                ]
+            }
+        },
+        "/agents/{collectionAddress}/{collectionTokenId}/prompt-templates/{key}": {
+            "get": {
+                "description": "Returns the agent-scoped prompt template for the given key.",
+                "parameters": [
+                    {
+                        "description": "Agent collection address",
+                        "in": "path",
+                        "name": "collectionAddress",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Agent collection token id",
+                        "in": "path",
+                        "name": "collectionTokenId",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Prompt template key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.AgentPromptTemplateResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Get Agent Prompt Template",
+                "tags": [
+                    "Prompt Templates"
+                ]
+            },
+            "post": {
+                "description": "Creates or overwrites the agent-scoped prompt template for the given key.",
+                "parameters": [
+                    {
+                        "description": "Agent collection address",
+                        "in": "path",
+                        "name": "collectionAddress",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Agent collection token id",
+                        "in": "path",
+                        "name": "collectionTokenId",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Prompt template key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/requests.SaveAgentPromptTemplateRequest",
+                                        "summary": "request",
+                                        "description": "Save Agent Prompt Template Request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Save Agent Prompt Template Request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.AgentPromptTemplateResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_body or invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Save Agent Prompt Template",
+                "tags": [
+                    "Prompt Templates"
+                ]
+            }
+        },
+        "/channels/slack/wallet-ownership": {
+            "post": {
+                "description": "Confirms wallet ownership for a Slack user by providing a signed challenge",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/requests.SetWalletOwnershipToSlackUserRequest",
+                                        "summary": "request",
+                                        "description": "Wallet ownership verification"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Wallet ownership verification",
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "Internal Server Error"
+                    }
+                },
+                "summary": "Set wallet ownership to Slack user",
+                "tags": [
+                    "Wallet"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/commands/add-agent-to-channel": {
+            "post": {
+                "description": "Handles the Slack command to add an agent to a channel by collection address and token ID",
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "channel_id",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "text",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "user_id",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack channel ID | Command text: [collection address] [token ID] | Slack user ID",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "Ephemeral reply: success, usage hint on malformed text, or failure notice"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    }
+                },
+                "summary": "Add agent to channel",
+                "tags": [
+                    "Command"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/commands/list-agents-in-channel": {
+            "post": {
+                "description": "Handles the Slack command to list all agents in a channel",
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "channel_id",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "text",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "user_id",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack channel ID | Command text | Slack user ID",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "JSON list of agents, or failure notice"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    }
+                },
+                "summary": "List agents in channel",
+                "tags": [
+                    "Command"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/commands/pair-slack-user-to-human-agent": {
+            "post": {
+                "description": "Handles the Slack command to pair a Slack user with a human agent by collection address and token ID",
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "channel_id",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "text",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "user_id",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack channel ID | Command text: [slack user ID] [collection address] [token ID] | Slack user ID",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "Ephemeral reply: success, usage hint on malformed text, or failure notice"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    }
+                },
+                "summary": "Pair Slack user to human agent",
+                "tags": [
+                    "Command"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/commands/remove-agent-from-channel": {
+            "post": {
+                "description": "Handles the Slack command to remove an agent from a channel by collection address and token ID",
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "channel_id",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "text",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "user_id",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack channel ID | Command text: [collection address] [token ID] | Slack user ID",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "Ephemeral reply: success, usage hint on malformed text, or failure notice"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    }
+                },
+                "summary": "Remove agent from channel",
+                "tags": [
+                    "Command"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/commands/verify-wallet-ownership": {
+            "post": {
+                "description": "Handles the Slack command to initiate wallet ownership verification for a user",
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "channel_id",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "text",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "user_id",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack channel ID | Command text | Slack user ID",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "Verification response, or failure notice"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    }
+                },
+                "summary": "Verify wallet ownership",
+                "tags": [
+                    "Command"
+                ]
+            }
+        },
+        "/channels/slack/webhooks/events": {
+            "post": {
+                "description": "Receives and dispatches Slack event callbacks including messages, channel events, and URL verification",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "additionalProperties": {},
+                                        "title": "request",
+                                        "type": "object"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Slack event payload",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_body"
+                    },
+                    "500": {
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Handle Slack event",
+                "tags": [
+                    "Event"
+                ]
+            }
+        },
+        "/conversations": {
+            "get": {
+                "description": "Returns conversations sorted by most recently updated, paginated.",
+                "parameters": [
+                    {
+                        "description": "Page (1-based)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Elements per page (max 100)",
+                        "in": "query",
+                        "name": "elementsPerPage",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.ListConversationsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.BadRequestError"
+                                }
+                            }
+                        },
+                        "description": "invalid_query"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "List Conversations",
+                "tags": [
+                    "Conversations"
+                ]
+            }
+        },
+        "/conversations/{id}": {
+            "get": {
+                "description": "Returns a conversation by id.",
+                "parameters": [
+                    {
+                        "description": "Conversation ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.ConversationResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Get Conversation",
+                "tags": [
+                    "Conversations"
+                ]
+            }
+        },
+        "/conversations/{id}/force-conclude": {
+            "post": {
+                "description": "Marks the conversation as concluded immediately, bypassing the swarm timers.",
+                "parameters": [
+                    {
+                        "description": "Conversation ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Force Conclude Conversation",
+                "tags": [
+                    "Conversations"
+                ]
+            }
+        },
+        "/conversations/{id}/messages": {
+            "get": {
+                "description": "Returns every message of the conversation in chronological order.",
+                "parameters": [
+                    {
+                        "description": "Conversation ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/responses.ConversationMessageResponse"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "Get Conversation Messages",
+                "tags": [
+                    "Conversations"
+                ]
+            }
+        },
+        "/conversations/{id}/participants": {
+            "get": {
+                "description": "Returns every participant attached to the conversation.",
+                "parameters": [
+                    {
+                        "description": "Conversation ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/responses.ParticipantResponse"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.NotFoundError"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.InternalError"
+                                }
+                            }
+                        },
+                        "description": "internal_error"
+                    }
+                },
+                "summary": "List Conversation Participants",
+                "tags": [
+                    "Conversations"
+                ]
+            }
+        },
+        "/ready": {
+            "get": {
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                },
+                "summary": "Runtime readiness",
+                "tags": [
+                    "readiness"
+                ]
+            }
+        },
+        "/remote-agents/{ensDomain}/card": {
+            "get": {
+                "description": "Resolves the agent's runtime from the AgentEnsRegistry and returns its cached /.well-known/6022 card.",
+                "parameters": [
+                    {
+                        "description": "Agent ENS domain",
+                        "in": "path",
+                        "name": "ensDomain",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.RemoteAgentCardResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "agent_node_unreachable"
+                    }
+                },
+                "summary": "Get Agent Node Card",
+                "tags": [
+                    "Agent Cards"
+                ]
+            }
+        },
+        "/remote-agents/{ensDomain}/url": {
+            "get": {
+                "description": "Resolves the agent's node URL from its ENS url text record in the AgentEnsRegistry.",
+                "parameters": [
+                    {
+                        "description": "Agent ENS domain",
+                        "in": "path",
+                        "name": "ensDomain",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/responses.AgentUrlResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/errors.ValidationError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/errors.BadRequestError"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        "description": "invalid_params"
+                    },
+                    "502": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errors.UnavailableError"
+                                }
+                            }
+                        },
+                        "description": "agent_url_unresolved"
+                    }
+                },
+                "summary": "Get Agent Node URL",
+                "tags": [
+                    "Agent Urls"
+                ]
+            }
+        }
+    },
+    "openapi": "3.1.0",
+    "servers": [
+        {
+            "url": "/internal"
+        }
+    ]
+}

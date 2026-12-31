@@ -1,0 +1,1305 @@
+components:
+  schemas:
+    enums.BridgePlatform:
+      enum:
+      - slack
+      type: string
+      x-enum-varnames:
+      - BridgePlatformSlack
+    errors.BadRequestError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.ForbiddenError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.InternalError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.NotFoundError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.UnauthorizedError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.UnavailableError:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      type: object
+    errors.ValidationError:
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      type: object
+    requests.RefreshTokenRequest:
+      properties:
+        refreshToken:
+          type: string
+      type: object
+    requests.SaveAgentPromptTemplateRequest:
+      properties:
+        content:
+          type: string
+      type: object
+    requests.VerifyAuthRequest:
+      properties:
+        address:
+          type: string
+        signature:
+          type: string
+      type: object
+    requests.VerifyWalletForBridgeRequest:
+      properties:
+        challenge:
+          type: string
+        platform:
+          $ref: '#/components/schemas/enums.BridgePlatform'
+        signature:
+          type: string
+      type: object
+    responses.AgentCardEndpointsResponse:
+      properties:
+        chatCompletions:
+          type: string
+        responses:
+          type: string
+      type: object
+    responses.AgentCardResponse:
+      properties:
+        endpoints:
+          $ref: '#/components/schemas/responses.AgentCardEndpointsResponse'
+        ensDomain:
+          type: string
+        name:
+          type: string
+        paymentMethods:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        protocol:
+          type: string
+        protocolVersion:
+          type: string
+      type: object
+    responses.AgentCollectionResponse:
+      properties:
+        address:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+      type: object
+    responses.AgentPromptTemplateResponse:
+      properties:
+        collectionAddress:
+          type: string
+        collectionTokenId:
+          type: integer
+        content:
+          type: string
+        key:
+          type: string
+      type: object
+    responses.AgentResponse:
+      properties:
+        addresses:
+          additionalProperties:
+            type: string
+          type: object
+        attributes:
+          additionalProperties:
+            type: string
+          type: object
+        cloneOf:
+          type: integer
+        collectionAddress:
+          type: string
+        collectionTokenId:
+          type: integer
+        creator:
+          type: string
+        ensDomain:
+          type: string
+        id:
+          type: string
+        images:
+          additionalProperties:
+            type: string
+          type: object
+        name:
+          type: string
+        owner:
+          type: string
+        proposalId:
+          type: integer
+      type: object
+    responses.AgentUrlResponse:
+      properties:
+        url:
+          type: string
+      type: object
+    responses.BrokerConversationResponse:
+      properties:
+        bridgeId:
+          type: string
+        concludedAt:
+          type: string
+        createdAt:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+      type: object
+    responses.BrokerMessageResponse:
+      properties:
+        content:
+          type: string
+        conversationId:
+          type: string
+        createdAt:
+          type: string
+        id:
+          type: string
+        participantId:
+          type: string
+      type: object
+    responses.BrokerParticipantResponse:
+      properties:
+        collectionAddress:
+          type: string
+        collectionTokenId:
+          type: integer
+        displayName:
+          type: string
+        ensDomain:
+          type: string
+        id:
+          type: string
+      type: object
+    responses.ConfigResponse:
+      properties:
+        evmChains:
+          additionalProperties:
+            $ref: '#/components/schemas/responses.EvmChainConfig'
+          type: object
+        ipfsGatewayUrlTemplates:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        orchestratorAddress:
+          type: string
+      type: object
+    responses.EvmChainConfig:
+      properties:
+        collectionCreatorAddress:
+          type: string
+        collectionsManagerAddress:
+          type: string
+        scannerBaseUrl:
+          type: string
+      type: object
+    responses.GetAuthChallengeResponse:
+      properties:
+        expiresAt:
+          type: string
+        message:
+          type: string
+      type: object
+    responses.GetReadinessResponse:
+      properties:
+        status:
+          type: string
+      type: object
+    responses.ListAgentsResponse:
+      properties:
+        agents:
+          items:
+            $ref: '#/components/schemas/responses.AgentResponse'
+          type: array
+          uniqueItems: false
+        elementsPerPage:
+          type: integer
+        page:
+          type: integer
+        totalElements:
+          type: integer
+      type: object
+    responses.ListBrokerConversationsResponse:
+      properties:
+        conversations:
+          items:
+            $ref: '#/components/schemas/responses.BrokerConversationResponse'
+          type: array
+          uniqueItems: false
+        elementsPerPage:
+          type: integer
+        page:
+          type: integer
+        totalElements:
+          type: integer
+      type: object
+    responses.RefreshAuthResponse:
+      properties:
+        expiresAt:
+          type: string
+        refreshExpiresAt:
+          type: string
+        refreshToken:
+          type: string
+        token:
+          type: string
+      type: object
+    responses.VerifyAuthResponse:
+      properties:
+        expiresAt:
+          type: string
+        refreshExpiresAt:
+          type: string
+        refreshToken:
+          type: string
+        token:
+          type: string
+      type: object
+  securitySchemes:
+    BearerAuth:
+      in: header
+      name: Authorization
+      type: apiKey
+externalDocs:
+  description: ""
+  url: ""
+info:
+  description: This is the API documentation for the Orchestrator.
+  title: Orchestrator Host
+  version: "1.0"
+openapi: 3.1.0
+paths:
+  /agent-collections:
+    get:
+      description: Retrieves all available agent collections
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/responses.AgentCollectionResponse'
+                type: array
+          description: OK
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: agent_registry_unavailable
+      summary: List agent collections
+      tags:
+      - agent-collections
+  /agent/{agentCollectionAddress}/{agentCollectionTokenId}:
+    get:
+      description: Retrieves details of a specific agent
+      parameters:
+      - description: collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        schema:
+          type: string
+      - description: token id
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AgentResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: agent_not_found
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: agent_registry_unavailable
+      summary: Get agent information
+      tags:
+      - agent
+  /agent/{agentCollectionAddress}/{agentCollectionTokenId}/card:
+    get:
+      description: Returns the live /.well-known/6022 card of the agent's node
+      parameters:
+      - description: collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        schema:
+          type: string
+      - description: token id
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AgentCardResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Get agent node card
+      tags:
+      - agent
+  /agent/{agentCollectionAddress}/{agentCollectionTokenId}/prompt-template/{key}:
+    get:
+      description: The caller's wallet must hold the agent NFT or be the agent's own
+        evm address
+      parameters:
+      - description: collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        schema:
+          type: string
+      - description: token id
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        schema:
+          type: string
+      - description: template key
+        in: path
+        name: key
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AgentPromptTemplateResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Get agent prompt template
+      tags:
+      - agent
+    post:
+      description: The caller's wallet must hold the agent NFT or be the agent's own
+        evm address
+      parameters:
+      - description: collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        schema:
+          type: string
+      - description: token id
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        schema:
+          type: string
+      - description: template key
+        in: path
+        name: key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.SaveAgentPromptTemplateRequest'
+                description: template content
+                summary: request
+        description: template content
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AgentPromptTemplateResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_body or invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Save agent prompt template
+      tags:
+      - agent
+  /agent/{agentCollectionAddress}/{agentCollectionTokenId}/url:
+    get:
+      description: Returns the agent node's URL resolved from its ENS url text record
+      parameters:
+      - description: collection address
+        in: path
+        name: agentCollectionAddress
+        required: true
+        schema:
+          type: string
+      - description: token id
+        in: path
+        name: agentCollectionTokenId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.AgentUrlResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Get agent node url
+      tags:
+      - agent
+  /agents:
+    get:
+      description: Returns all agents synced from the chain
+      parameters:
+      - description: Page number
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Elements per page
+        in: query
+        name: elementsPerPage
+        schema:
+          type: integer
+      - description: Sort direction (asc, desc)
+        in: query
+        name: sortDirection
+        schema:
+          type: string
+      - description: Sort by field
+        in: query
+        name: sortBy
+        schema:
+          type: string
+      - description: Filter on mint state (true = minted only, false = proposals only)
+        in: query
+        name: isMinted
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.ListAgentsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_query
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: agent_registry_unavailable
+      summary: List agents
+      tags:
+      - agent
+  /auth/challenge:
+    get:
+      description: Returns a single-use EIP-4361 message + expiry the wallet must
+        sign verbatim
+      parameters:
+      - description: wallet address the message is issued for
+        in: query
+        name: address
+        required: true
+        schema:
+          type: string
+      - description: chain id of the connected wallet
+        in: query
+        name: chainId
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.GetAuthChallengeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_query
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: internal_error
+      summary: Get authentication challenge
+      tags:
+      - authentication
+  /auth/logout:
+    post:
+      description: Revokes the refresh token's session
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.RefreshTokenRequest'
+                description: logout request
+                summary: request
+        description: logout request
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_body
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: revoke_failed
+      summary: Sign out
+      tags:
+      - authentication
+  /auth/refresh:
+    post:
+      description: |-
+        Spends the refresh token, returns a fresh JWT and the next refresh token
+        A replayed refresh token revokes the session
+        401 codes: refresh_token_missing | refresh_token_invalid | session_revoked | refresh_token_reused
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.RefreshTokenRequest'
+                description: refresh request
+                summary: request
+        description: refresh request
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.RefreshAuthResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_body
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: codes listed in the description
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: refresh_failed
+      summary: Refresh the session
+      tags:
+      - authentication
+  /auth/verify:
+    post:
+      description: Verifies the signed EIP-4361 message for the nonce and returns
+        a JWT token + refresh token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+              - $ref: '#/components/schemas/requests.VerifyAuthRequest'
+                description: verify request
+                summary: request
+        description: verify request
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.VerifyAuthResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_body
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: challenge_not_found | signature_mismatch
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: internal_error | refresh_token_issue_failed
+      summary: Verify signed challenge
+      tags:
+      - authentication
+  /channels/{channel}/webhooks/{webhook}:
+    post:
+      description: Receives a chat platform's signed events and commands, e.g. /channels/slack/webhooks/events
+      parameters:
+      - description: Chat platform
+        in: path
+        name: channel
+        required: true
+        schema:
+          enum:
+          - slack
+          type: string
+      - description: Webhook path, e.g. events or commands/add-agent-to-channel
+        in: path
+        name: webhook
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: The platform's own reply format
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      summary: Chat platform webhook
+      tags:
+      - channels
+  /config:
+    get:
+      description: The chain config (keyed by chain id) and IPFS gateways the console
+        boots from
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.ConfigResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+      summary: Public node config
+      tags:
+      - config
+  /conversations:
+    get:
+      parameters:
+      - description: Page
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Elements per page
+        in: query
+        name: elementsPerPage
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.ListBrokerConversationsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_query
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: conversation_broker_unavailable
+      security:
+      - BearerAuth: []
+      summary: List conversations
+      tags:
+      - conversation
+  /conversations/{id}:
+    get:
+      description: Caller must control (own or be the evm address of) at least one
+        participating agent
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.BrokerConversationResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Get conversation
+      tags:
+      - conversation
+  /conversations/{id}/force-conclude:
+    post:
+      description: Caller must control (own or be the evm address of) at least one
+        participating agent
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Force conclude a conversation
+      tags:
+      - conversation
+  /conversations/{id}/messages:
+    get:
+      description: Caller must control (own or be the evm address of) at least one
+        participating agent
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/responses.BrokerMessageResponse'
+                type: array
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: Get conversation messages
+      tags:
+      - conversation
+  /conversations/{id}/participants:
+    get:
+      description: Caller must control (own or be the evm address of) at least one
+        participating agent
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/responses.BrokerParticipantResponse'
+                type: array
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_params
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.ForbiddenError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: List conversation participants
+      tags:
+      - conversation
+  /ping:
+    get:
+      description: Returns "pong" if the service is running
+      responses:
+        "200":
+          content:
+            text/plain:
+              schema:
+                type: string
+          description: pong
+      summary: Health check endpoint
+      tags:
+      - health
+  /ready:
+    get:
+      description: Fails until the runtime has finished its bootstrap, unlike /ping
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/responses.GetReadinessResponse'
+          description: OK
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: runtime_unavailable
+      summary: Readiness
+      tags:
+      - health
+  /wallet/verify-for-bridge:
+    post:
+      description: Verify wallet ownership for platform bridge
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/requests.VerifyWalletForBridgeRequest'
+              description: wallet verification request
+              summary: request
+          multipart/form-data:
+            schema:
+              type: object
+        description: wallet verification request
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/errors.ValidationError'
+                - $ref: '#/components/schemas/errors.BadRequestError'
+          description: invalid_body
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnauthorizedError'
+          description: unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.NotFoundError'
+          description: channel_disabled
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.InternalError'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/errors.UnavailableError'
+          description: Bad Gateway
+      security:
+      - BearerAuth: []
+      summary: verify wallet for bridge
+      tags:
+      - wallet
+servers:
+- url: /

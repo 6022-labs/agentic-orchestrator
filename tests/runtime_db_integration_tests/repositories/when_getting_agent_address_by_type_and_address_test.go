@@ -1,0 +1,80 @@
+package repositories_test
+
+import (
+	"context"
+
+	"testing"
+
+	"github.com/6022-labs/agentic-orchestrator/src/agent_identity/models/enums"
+	"github.com/6022-labs/agentic-orchestrator/src/runtime_db"
+	"github.com/6022-labs/agentic-orchestrator/src/runtime_db/repositories"
+	"github.com/6022-labs/agentic-orchestrator/tests/common_tests/container_builders"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+)
+
+type WhenGettingAgentAddressByTypeAndAddressTestingSuite struct {
+	dbName string
+
+	dbClient *runtime_db.DatabaseClient
+	sut      *repositories.AgentAddressRepository
+}
+
+func WhenGettingAgentAddressByTypeAndAddressBeforeEach(
+	t *testing.T,
+) *WhenGettingAgentAddressByTypeAndAddressTestingSuite {
+	dbName, dbClient := newMigratedDatabase(t)
+
+	sut := repositories.NewAgentAddressRepository(dbClient)
+
+	return &WhenGettingAgentAddressByTypeAndAddressTestingSuite{
+		sut:    sut,
+		dbName: dbName,
+
+		dbClient: dbClient,
+	}
+}
+
+func WhenGettingAgentAddressByTypeAndAddressAfterEach(suite *WhenGettingAgentAddressByTypeAndAddressTestingSuite) {
+	container_builders.GetPostgresContainerBuilder().DropDatabase(suite.dbName)
+}
+
+func TestWhenGettingAgentAddressByTypeAndAddress(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Given the row exists", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return the row with its agent id", func(t *testing.T) {
+			suite := WhenGettingAgentAddressByTypeAndAddressBeforeEach(t)
+			defer WhenGettingAgentAddressByTypeAndAddressAfterEach(suite)
+
+			agentId := uuid.New()
+			err := suite.sut.ReplaceAllForAgent(context.Background(), agentId, map[enums.AddressType]string{
+				enums.AddressTypeEvm: "0x2f0ddd93040c19863527b0553feceb696862ea7d",
+				enums.AddressTypeBtc: "bc1qexampleonly",
+			})
+			assert.Nil(t, err)
+
+			row, err := suite.sut.GetByTypeAndAddress(context.Background(), enums.AddressTypeBtc, "bc1qexampleonly")
+
+			assert.Nil(t, err)
+			assert.Equal(t, agentId, row.AgentId)
+			assert.Equal(t, enums.AddressTypeBtc, row.Type)
+		})
+	})
+
+	t.Run("Given the row does not exist", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Should return nil without error", func(t *testing.T) {
+			suite := WhenGettingAgentAddressByTypeAndAddressBeforeEach(t)
+			defer WhenGettingAgentAddressByTypeAndAddressAfterEach(suite)
+
+			row, err := suite.sut.GetByTypeAndAddress(context.Background(), enums.AddressTypeEvm, "0xunknown")
+
+			assert.Nil(t, row)
+			assert.Nil(t, err)
+		})
+	})
+}

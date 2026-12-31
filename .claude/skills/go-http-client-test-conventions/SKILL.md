@@ -1,11 +1,11 @@
 ---
 name: go-http-client-test-conventions
-description: Enforce consistent Go HTTP client and transport integration test conventions, under tests/*_integration_tests/{clients,transports}, for HAND-WRITTEN clients only (e.g. conversation_broker_http_remote_agent, slack_bridge_http_slack) using net/http/httptest fake servers, when_*_test.go naming, Given/Should nested subtests, and BeforeEach/AfterEach suite setup. Do NOT use for generated oapi-codegen client wrappers — those are tested with gomock on clients.ClientWithResponsesInterface, never httptest.
+description: Enforce consistent Go HTTP client and transport integration test conventions, under tests/*_integration_tests/{clients,transports}, for HAND-WRITTEN clients only (e.g. agent_swarm_http_remote_agent, the caller id transport of gateway_http_runtime) using net/http/httptest fake servers, when_*_test.go naming, Given/Should nested subtests, and BeforeEach/AfterEach suite setup. Do NOT use for generated oapi-codegen client wrappers — those are tested with gomock on clients.ClientWithResponsesInterface, never httptest.
 ---
 
 # Go HTTP Client Test Conventions
 
-**Scope: hand-written HTTP clients only** (today: `conversation_broker_http_remote_agent`, `slack_bridge_http_slack`). Adapters built on generated `oapi_client.gen.go` clients test their wrapper services with a gomock `MockClientWithResponsesInterface` instead — no httptest, no transport tests (the transport is generated code).
+**Scope: hand-written HTTP clients only** (today: `agent_swarm_http_remote_agent`, and the `CallerIdRoundTripper` of `gateway_http_runtime`). Wrapper services over a generated `oapi_client.gen.go` client use a gomock `MockClientWithResponsesInterface` instead — no httptest.
 
 Apply this workflow to keep hand-written HTTP client and transport integration tests structurally consistent across the repository. These tests exercise a thin client wrapper against a real `httptest.Server` so serialization, URL building, method, headers, and status-code handling are verified end-to-end at the transport boundary — without mocking `http.RoundTripper`. They start a real server, so they live in `tests/<adapter>_integration_tests`; a service that calls a client mocks it and stays a unit test.
 

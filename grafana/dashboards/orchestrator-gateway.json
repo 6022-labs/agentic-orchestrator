@@ -52,10 +52,10 @@
           "uid": "mimir"
         },
         "query": {
-          "query": "label_values(service_name)",
+          "query": "label_values(gateway_wallet_verification_total, service_name)",
           "refId": "service"
         },
-        "definition": "label_values(service_name)",
+        "definition": "label_values(gateway_wallet_verification_total, service_name)",
         "includeAll": true,
         "allValue": ".*",
         "multi": true,

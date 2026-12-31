@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: Slack Web API, the calls and fields the orchestrator uses
+  version: 1.0.0
+servers:
+  - url: https://slack.com
+paths:
+  /api/chat.postMessage:
+    post:
+      operationId: postMessage
+      summary: Post a message (https://docs.slack.dev/reference/methods/chat.postMessage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostMessageRequest"
+      responses:
+        "200":
+          description: Slack answers 200 for failures too, with ok=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlackResponse"
+  /api/conversations.join:
+    post:
+      operationId: joinConversation
+      summary: Join a channel (https://docs.slack.dev/reference/methods/conversations.join)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinConversationRequest"
+      responses:
+        "200":
+          description: Slack answers 200 for failures too, with ok=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlackResponse"
+  /api/conversations.info:
+    get:
+      operationId: getConversationInfo
+      summary: Read a channel (https://docs.slack.dev/reference/methods/conversations.info)
+      parameters:
+        - name: channel
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Slack answers 200 for failures too, with ok=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationInfoResponse"
+  /api/conversations.members:
+    get:
+      operationId: getConversationMembers
+      summary: List a channel's members (https://docs.slack.dev/reference/methods/conversations.members)
+      parameters:
+        - name: channel
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Slack answers 200 for failures too, with ok=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationMembersResponse"
+  /api/users.info:
+    get:
+      operationId: getUserInfo
+      summary: Read a user (https://docs.slack.dev/reference/methods/users.info)
+      parameters:
+        - name: user
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Slack answers 200 for failures too, with ok=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfoResponse"
+components:
+  schemas:
+    SlackResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+    PostMessageRequest:
+      type: object
+      required: [channel, text]
+      properties:
+        channel:
+          type: string
+        text:
+          type: string
+        thread_ts:
+          type: string
+        username:
+          type: string
+        icon_url:
+          type: string
+        metadata:
+          type: string
+          description: JSON object as a string
+    JoinConversationRequest:
+      type: object
+      required: [channel]
+      properties:
+        channel:
+          type: string
+    ConversationInfoResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        channel:
+          $ref: "#/components/schemas/Conversation"
+    Conversation:
+      type: object
+      x-go-type-skip-optional-pointer: true
+      properties:
+        name:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        is_member:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        purpose:
+          type: object
+          x-go-type-skip-optional-pointer: true
+          properties:
+            value:
+              type: string
+              x-go-type-skip-optional-pointer: true
+    ConversationMembersResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        members:
+          type: array
+          x-go-type-skip-optional-pointer: true
+          items:
+            type: string
+    UserInfoResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        user:
+          $ref: "#/components/schemas/User"
+    User:
+      type: object
+      x-go-type-skip-optional-pointer: true
+      properties:
+        name:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        real_name:
+          type: string
+          x-go-type-skip-optional-pointer: true

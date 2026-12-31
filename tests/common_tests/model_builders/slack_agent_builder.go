@@ -1,0 +1,78 @@
+package model_builders
+
+import (
+	"fmt"
+
+	"github.com/6022-labs/agentic-orchestrator/src/channel_slack/models"
+	"github.com/6022-labs/agentic-orchestrator/src/channel_slack/models/enums"
+	"github.com/6022-labs/agentic-orchestrator/tests/common_tests"
+	"github.com/go-faker/faker/v4"
+)
+
+type SlackAgentBuilder struct {
+	collectionAddress string
+	collectionTokenId uint64
+	ensDomain         string
+	role              enums.AgentRole
+	ownerWallet       string
+	iconImageCid      *string
+}
+
+func NewSlackAgentBuilder() *SlackAgentBuilder {
+	collectionAddress := common_tests.RandomEthAddress().Hex()
+	collectionTokenId := uint64(0)
+	role := enums.AgentRoleExpert
+	ensDomain := fmt.Sprintf("%s.6022.eth", faker.Word())
+	ownerWallet := common_tests.RandomEthAddress().Hex()
+	iconImageCid := faker.Word()
+
+	return &SlackAgentBuilder{
+		collectionAddress: collectionAddress,
+		collectionTokenId: collectionTokenId,
+		role:              role,
+		ensDomain:         ensDomain,
+		ownerWallet:       ownerWallet,
+		iconImageCid:      &iconImageCid,
+	}
+}
+
+func (b *SlackAgentBuilder) WithCollectionAddress(collectionAddress string) *SlackAgentBuilder {
+	b.collectionAddress = collectionAddress
+	return b
+}
+
+func (b *SlackAgentBuilder) WithCollectionTokenId(collectionTokenId uint64) *SlackAgentBuilder {
+	b.collectionTokenId = collectionTokenId
+	return b
+}
+
+func (b *SlackAgentBuilder) WithRole(role enums.AgentRole) *SlackAgentBuilder {
+	b.role = role
+	return b
+}
+
+func (b *SlackAgentBuilder) WithEnsDomain(ensDomain string) *SlackAgentBuilder {
+	b.ensDomain = ensDomain
+	return b
+}
+
+func (b *SlackAgentBuilder) WithOwnerWallet(ownerWallet string) *SlackAgentBuilder {
+	b.ownerWallet = ownerWallet
+	return b
+}
+
+func (b *SlackAgentBuilder) WithIconImageCid(iconImageCid *string) *SlackAgentBuilder {
+	b.iconImageCid = iconImageCid
+	return b
+}
+
+func (b *SlackAgentBuilder) Build() *models.SlackAgent {
+	return &models.SlackAgent{
+		CollectionAddress: b.collectionAddress,
+		CollectionTokenId: b.collectionTokenId,
+		Role:              b.role,
+		EnsDomain:         b.ensDomain,
+		OwnerWallet:       b.ownerWallet,
+		IconImageCid:      b.iconImageCid,
+	}
+}

@@ -1,21 +1,38 @@
-.PHONY: build test lint fmt hooks help
+.PHONY: build test lint fmt mocks swagger tidy web-build web-dev hooks help
 
-MODULES := agent-identity agent-swarm channels-and-integrations/slack-bridge gateway
-
+# build compiles every Go package under src/.
 build:
-	@for module in $(MODULES); do (cd $$module && go build ./...) || exit 1; done
+	go build ./src/...
 
-# test runs each module's unit tests; integration tests need Docker and stay in CI.
+# test runs the unit-test packages; integration tests need Docker and stay in CI.
 test:
-	@for module in $(MODULES); do (cd $$module && go test $$(go list ./tests/... | grep -v '_integration_tests')) || exit 1; done
+	go test $$(go list ./tests/... | grep '_unit_tests')
 
 # lint requires golangci-lint v2 on PATH (go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest).
 lint:
-	@for module in $(MODULES); do (cd $$module && golangci-lint run ./...) || exit 1; done
+	golangci-lint run ./...
 
 # fmt runs golines via golangci-lint's built-in formatter; no standalone golines needed.
 fmt:
-	@for module in $(MODULES); do (cd $$module && golangci-lint fmt) || exit 1; done
+	golangci-lint fmt
+
+# mocks requires mockgen and github.com/FournyP/deepsearch-mockgen-cli v1.0.9 or later.
+mocks:
+	deepsearch-mockgen-cli -S ./src -O ./tests -A -P
+
+# swagger regenerates each host's API docs (needs the go toolchain; runs swag via go run).
+swagger:
+	./src/gateway_host/docs/generate_docs.sh
+	./src/runtime_host/docs/generate_docs.sh
+
+tidy:
+	go mod tidy
+
+web-build:
+	cd web && npm ci && npm run build
+
+web-dev:
+	cd web && npm run dev
 
 # hooks installs pinned lefthook + gitleaks into GOPATH/bin and wires the git hooks.
 hooks:
@@ -24,8 +41,13 @@ hooks:
 	$$(go env GOPATH)/bin/lefthook install
 
 help:
-	@echo "build - go build ./... in every module"
-	@echo "test  - unit tests in every module"
-	@echo "lint  - golangci-lint run ./... in every module (needs golangci-lint v2)"
-	@echo "fmt   - golangci-lint fmt in every module, 120-char cap"
-	@echo "hooks - install git hooks (format + secret scan on commit, build/lint/test on push)"
+	@echo "build     - go build ./src/..."
+	@echo "test      - go test unit-test packages"
+	@echo "lint      - golangci-lint run ./... (needs golangci-lint v2)"
+	@echo "fmt       - golangci-lint fmt, 120-char cap"
+	@echo "mocks     - regenerate mocks (needs deepsearch-mockgen-cli and mockgen)"
+	@echo "swagger   - regenerate host API docs (needs go toolchain)"
+	@echo "tidy      - go mod tidy"
+	@echo "web-build - build the web console (cd web && npm ci && npm run build)"
+	@echo "web-dev   - run the web console dev server (cd web && npm run dev)"
+	@echo "hooks     - install git hooks (lefthook: format + secrets on commit, build/lint/test on push)"
