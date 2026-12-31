@@ -135,6 +135,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 			suite.expectHead(106)
 			suite.expectNonMintedCollectionQueries(1)
 			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(1)
+			suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(uint64(106)).Times(1)
 		}
 
 		t.Run("Should query the collections from the first block", func(t *testing.T) {
@@ -163,6 +164,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 			suite.expectHead(107)
 			suite.expectNonMintedCollectionQueries(1)
 			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(1)
+			suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(uint64(107)).Times(1)
 		}
 
 		t.Run("Should query the collections up to the live block", func(t *testing.T) {
@@ -190,6 +192,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 			suite.expectHead(116)
 			suite.expectNonMintedCollectionQueries(2)
 			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(2)
+			suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(uint64(116)).Times(1)
 		}
 
 		t.Run("Should query the collections in each window of at most the configured size", func(t *testing.T) {
@@ -227,6 +230,7 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 				Times(1)
 			suite.expectNonMintedCollectionQueries(2)
 			suite.mockSyncMetrics.EXPECT().RecordBackfilledBlocks(gomock.Any(), int64(0)).Times(2)
+			suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(uint64(112)).Times(1)
 		}
 
 		t.Run("Should start right after it", func(t *testing.T) {
@@ -311,10 +315,27 @@ func TestWhenEnqueuingCollectionsGap(t *testing.T) {
 			t.Parallel()
 			suite := WhenEnqueuingCollectionsGapBeforeEach(t)
 			initSuite(suite)
+			suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(gomock.Any()).AnyTimes()
 			suite.mockBlockEventsQueue.EXPECT().
 				AddAgentCollectionV1MintedEvents(gomock.Any(), uint64(105), minted).
 				Return(nil).
 				Times(1)
+
+			err := suite.sut.EnqueueCollectionsGapSince(context.Background(), 105, collectionAddresses)
+
+			assert.NoError(t, err)
+		})
+
+		t.Run("Should schedule the finalization of its block once the mint is enqueued", func(t *testing.T) {
+			t.Parallel()
+			suite := WhenEnqueuingCollectionsGapBeforeEach(t)
+			initSuite(suite)
+			gomock.InOrder(
+				suite.mockBlockEventsQueue.EXPECT().
+					AddAgentCollectionV1MintedEvents(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil),
+				suite.mockBlockFinalizer.EXPECT().ScheduleFinalization(uint64(105)).Times(1),
+			)
 
 			err := suite.sut.EnqueueCollectionsGapSince(context.Background(), 105, collectionAddresses)
 

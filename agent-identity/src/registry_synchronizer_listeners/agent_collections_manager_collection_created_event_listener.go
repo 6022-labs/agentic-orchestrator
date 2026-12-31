@@ -25,6 +25,7 @@ type AgentCollectionsManagerCollectionCreatedListener struct {
 
 	agentCollectionsManagerSettings                  *settings.AgentCollectionsManagerSettings
 	blockEventsQueue                                 interfaces.BlockEventsQueueInterface
+	blockFinalizer                                   interfaces.BlockFinalizerInterface
 	agentCollectionsManagerEventSubscriptionProvider interfaces.AgentCollectionsManagerEventSubscriptionProviderInterface
 
 	subscription ethereum.Subscription
@@ -39,6 +40,7 @@ func NewAgentCollectionsManagerCollectionCreatedListener(
 	blockchainSettings *common_settings.BlockchainSettings,
 	agentCollectionsManagerSettings *settings.AgentCollectionsManagerSettings,
 	blockEventsQueue interfaces.BlockEventsQueueInterface,
+	blockFinalizer interfaces.BlockFinalizerInterface,
 	agentCollectionsManagerEventSubscriptionProvider interfaces.AgentCollectionsManagerEventSubscriptionProviderInterface,
 ) *AgentCollectionsManagerCollectionCreatedListener {
 	return &AgentCollectionsManagerCollectionCreatedListener{
@@ -49,6 +51,7 @@ func NewAgentCollectionsManagerCollectionCreatedListener(
 
 		agentCollectionsManagerSettings:                  agentCollectionsManagerSettings,
 		blockEventsQueue:                                 blockEventsQueue,
+		blockFinalizer:                                   blockFinalizer,
 		agentCollectionsManagerEventSubscriptionProvider: agentCollectionsManagerEventSubscriptionProvider,
 
 		errCh: make(chan error, listenerErrorsBuffer),
@@ -130,6 +133,8 @@ func (listener *AgentCollectionsManagerCollectionCreatedListener) startSubscript
 				if event == nil {
 					continue
 				}
+
+				listener.blockFinalizer.ScheduleFinalization(event.Raw.BlockNumber)
 
 				start := time.Now()
 				err := listener.blockEventsQueue.AddAgentCollectionsManagerCollectionCreatedEvents(

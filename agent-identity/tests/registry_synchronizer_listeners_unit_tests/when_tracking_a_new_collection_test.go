@@ -43,6 +43,7 @@ func WhenTrackingANewCollectionBeforeEach(t *testing.T) *WhenTrackingANewCollect
 			&common_settings.BlockchainSettings{ChainId: int64(testChainId)},
 			agentCollectionRepository,
 			interfaces_mocks.NewMockBlockEventsQueueInterface(mockController),
+			interfaces_mocks.NewMockBlockFinalizerInterface(mockController),
 			subscriptionProvider,
 		),
 

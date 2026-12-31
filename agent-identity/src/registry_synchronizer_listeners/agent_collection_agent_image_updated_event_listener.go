@@ -27,6 +27,7 @@ type AgentCollectionAgentImageUpdatedListener struct {
 
 	agentCollectionRepository                repositories.AgentCollectionRepositoryInterface
 	blockEventsQueue                         interfaces.BlockEventsQueueInterface
+	blockFinalizer                           interfaces.BlockFinalizerInterface
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface
 }
 
@@ -36,6 +37,7 @@ func NewAgentCollectionAgentImageUpdatedListener(
 	blockchainSettings *common_settings.BlockchainSettings,
 	agentCollectionRepository repositories.AgentCollectionRepositoryInterface,
 	blockEventsQueue interfaces.BlockEventsQueueInterface,
+	blockFinalizer interfaces.BlockFinalizerInterface,
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface,
 ) *AgentCollectionAgentImageUpdatedListener {
 	el := &AgentCollectionAgentImageUpdatedListener{
@@ -46,6 +48,7 @@ func NewAgentCollectionAgentImageUpdatedListener(
 
 		agentCollectionRepository:                agentCollectionRepository,
 		blockEventsQueue:                         blockEventsQueue,
+		blockFinalizer:                           blockFinalizer,
 		agentCollectionEventSubscriptionProvider: agentCollectionEventSubscriptionProvider,
 	}
 	el.AbstractUpdatableSubscriptionListener = NewAbstractUpdatableSubscriptionListener(el.rebuildSubscription)
@@ -165,6 +168,8 @@ func (listener *AgentCollectionAgentImageUpdatedListener) startSubscriptionHandl
 				if event == nil {
 					continue
 				}
+
+				listener.blockFinalizer.ScheduleFinalization(event.Raw.BlockNumber)
 
 				start := time.Now()
 				err := listener.blockEventsQueue.AddAgentCollectionV1AgentImageUpdatedEvents(

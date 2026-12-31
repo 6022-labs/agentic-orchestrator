@@ -31,6 +31,7 @@ type BlockEventsGapEnqueuer struct {
 	syncSettings *settings.SyncSettings
 
 	blockEventsQueue interfaces.BlockEventsQueueInterface
+	blockFinalizer   interfaces.BlockFinalizerInterface
 
 	blockchainRequester                        interfaces.BlockchainRequesterInterface
 	agentCollectionBlockchainRequester         interfaces.AgentCollectionBlockchainRequesterInterface
@@ -50,6 +51,7 @@ func NewBlockEventsGapEnqueuer(
 	syncSettings *settings.SyncSettings,
 
 	blockEventsQueue interfaces.BlockEventsQueueInterface,
+	blockFinalizer interfaces.BlockFinalizerInterface,
 
 	blockchainRequester interfaces.BlockchainRequesterInterface,
 	agentCollectionBlockchainRequester interfaces.AgentCollectionBlockchainRequesterInterface,
@@ -66,6 +68,7 @@ func NewBlockEventsGapEnqueuer(
 		syncSettings: syncSettings,
 
 		blockEventsQueue: blockEventsQueue,
+		blockFinalizer:   blockFinalizer,
 
 		blockchainRequester:                        blockchainRequester,
 		agentCollectionBlockchainRequester:         agentCollectionBlockchainRequester,
@@ -94,7 +97,6 @@ func (b *BlockEventsGapEnqueuer) EnqueueGapSinceCheckpoint(ctx context.Context) 
 
 	if toBlock < minimumBlockToStartFrom {
 		b.syncMetrics.RecordBackfilledBlocks(ctx, 0)
-		b.blockEventsQueue.ClearDequeueCeiling()
 		return nil
 	}
 
@@ -111,22 +113,16 @@ func (b *BlockEventsGapEnqueuer) EnqueueGapSinceCheckpoint(ctx context.Context) 
 		return err
 	}
 
-	if err := b.enqueueByWindow(ctx, minimumBlockToStartFrom, toBlock, func(from, to uint64) (int64, error) {
+	return b.enqueueByWindow(ctx, minimumBlockToStartFrom, toBlock, func(from, to uint64) (int64, error) {
 		enqueuedBlocks, err := b.enqueueGapWindow(ctx, from, to, knownCollections)
 		if err != nil {
 			return 0, err
 		}
 
-		b.blockEventsQueue.RaiseDequeueCeiling(to)
+		b.blockEventsQueue.RaiseDequeueCeiling(ctx, to)
 
 		return enqueuedBlocks, b.waitUntilDequeued(ctx, to)
-	}); err != nil {
-		return err
-	}
-
-	b.blockEventsQueue.ClearDequeueCeiling()
-
-	return nil
+	})
 }
 
 func (b *BlockEventsGapEnqueuer) EnqueueCollectionsGapSince(
@@ -150,9 +146,16 @@ func (b *BlockEventsGapEnqueuer) EnqueueCollectionsGapSince(
 		zap.Int("collectionsCount", len(collectionAddresses)),
 	)
 
-	return b.enqueueByWindow(ctx, fromBlock, toBlock, func(from, to uint64) (int64, error) {
+	if err := b.enqueueByWindow(ctx, fromBlock, toBlock, func(from, to uint64) (int64, error) {
 		return b.enqueueCollectionEvents(ctx, from, to, nil, collectionAddresses)
-	})
+	}); err != nil {
+		return err
+	}
+
+	// Live events of these blocks may still be arriving.
+	b.blockFinalizer.ScheduleFinalization(toBlock)
+
+	return nil
 }
 
 // waitForLiveBlock also waits for the live node's head, else the events in between are lost.

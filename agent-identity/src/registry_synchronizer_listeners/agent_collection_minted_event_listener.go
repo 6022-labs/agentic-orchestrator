@@ -27,6 +27,7 @@ type AgentCollectionMintedListener struct {
 
 	agentCollectionRepository                repositories.AgentCollectionRepositoryInterface
 	blockEventsQueue                         interfaces.BlockEventsQueueInterface
+	blockFinalizer                           interfaces.BlockFinalizerInterface
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface
 }
 
@@ -36,6 +37,7 @@ func NewAgentCollectionMintedListener(
 	blockchainSettings *common_settings.BlockchainSettings,
 	agentCollectionRepository repositories.AgentCollectionRepositoryInterface,
 	blockEventsQueue interfaces.BlockEventsQueueInterface,
+	blockFinalizer interfaces.BlockFinalizerInterface,
 	agentCollectionEventSubscriptionProvider interfaces.AgentCollectionEventSubscriptionProviderInterface,
 ) *AgentCollectionMintedListener {
 	el := &AgentCollectionMintedListener{
@@ -46,6 +48,7 @@ func NewAgentCollectionMintedListener(
 
 		agentCollectionRepository:                agentCollectionRepository,
 		blockEventsQueue:                         blockEventsQueue,
+		blockFinalizer:                           blockFinalizer,
 		agentCollectionEventSubscriptionProvider: agentCollectionEventSubscriptionProvider,
 	}
 	el.AbstractUpdatableSubscriptionListener = NewAbstractUpdatableSubscriptionListener(el.rebuildSubscription)
@@ -161,6 +164,8 @@ func (listener *AgentCollectionMintedListener) startSubscriptionHandler(ctx cont
 				if event == nil {
 					continue
 				}
+
+				listener.blockFinalizer.ScheduleFinalization(event.Raw.BlockNumber)
 
 				start := time.Now()
 				err := listener.blockEventsQueue.AddAgentCollectionV1MintedEvents(

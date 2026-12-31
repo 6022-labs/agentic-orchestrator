@@ -25,6 +25,7 @@ type WhenListeningToMintProposalRemovedEventsTestingSuite struct {
 	chainEventMetricsMock     *chain_metrics_mocks.MockChainEventMetricsInterface
 	subscriptionProvider      *interfaces_mocks.MockAgentCollectionEventSubscriptionProviderInterface
 	blockEventsQueue          *interfaces_mocks.MockBlockEventsQueueInterface
+	blockFinalizer            *interfaces_mocks.MockBlockFinalizerInterface
 
 	events       chan *abi.AgentCollectionV1MintProposalRemoved
 	subscription *stubSubscription
@@ -38,6 +39,7 @@ func WhenListeningToMintProposalRemovedEventsBeforeEach(
 	chainEventMetricsMock := chain_metrics_mocks.NewMockChainEventMetricsInterface(mockController)
 	agentCollectionRepository := repositories_mocks.NewMockAgentCollectionRepositoryInterface(mockController)
 	blockEventsQueue := interfaces_mocks.NewMockBlockEventsQueueInterface(mockController)
+	blockFinalizer := interfaces_mocks.NewMockBlockFinalizerInterface(mockController)
 	subscriptionProvider := interfaces_mocks.NewMockAgentCollectionEventSubscriptionProviderInterface(mockController)
 
 	events := make(chan *abi.AgentCollectionV1MintProposalRemoved, 1)
@@ -57,6 +59,7 @@ func WhenListeningToMintProposalRemovedEventsBeforeEach(
 		&common_settings.BlockchainSettings{ChainId: int64(testChainId)},
 		agentCollectionRepository,
 		blockEventsQueue,
+		blockFinalizer,
 		subscriptionProvider,
 	)
 
@@ -67,6 +70,7 @@ func WhenListeningToMintProposalRemovedEventsBeforeEach(
 		chainEventMetricsMock:     chainEventMetricsMock,
 		subscriptionProvider:      subscriptionProvider,
 		blockEventsQueue:          blockEventsQueue,
+		blockFinalizer:            blockFinalizer,
 
 		events:       events,
 		subscription: subscription,
@@ -132,6 +136,7 @@ func TestWhenListeningToMintProposalRemovedEvents(t *testing.T) {
 				RecordSubscriptionClosed(gomock.Any(), "MintProposalRemoved", testChainId).
 				Do(func(context.Context, string, uint64) { close(closed) })
 
+			suite.blockFinalizer.EXPECT().ScheduleFinalization(gomock.Any()).AnyTimes()
 			suite.blockEventsQueue.EXPECT().
 				AddAgentCollectionV1MintProposalRemovedEvents(gomock.Any(), uint64(42), gomock.Len(1)).
 				Return(nil)
@@ -163,6 +168,42 @@ func TestWhenListeningToMintProposalRemovedEvents(t *testing.T) {
 				t.Fatal("subscription was never counted as closed")
 			}
 		})
+
+		t.Run("Should schedule the finalization of its block", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenListeningToMintProposalRemovedEventsBeforeEach(t)
+
+			metrics := suite.chainEventMetricsMock.EXPECT()
+			metrics.RecordSubscriptionOpened(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
+			metrics.RecordSubscriptionClosed(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
+			metrics.RecordEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
+			suite.blockEventsQueue.EXPECT().
+				AddAgentCollectionV1MintProposalRemovedEvents(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(nil).
+				AnyTimes()
+
+			scheduled := make(chan uint64, 1)
+			suite.blockFinalizer.EXPECT().
+				ScheduleFinalization(gomock.Any()).
+				Do(func(blockNumber uint64) { scheduled <- blockNumber }).
+				Times(1)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			assert.NoError(t, suite.sut.SubscribeAll(ctx))
+
+			suite.events <- newMintProposalRemovedEvent(42)
+
+			select {
+			case blockNumber := <-scheduled:
+				assert.Equal(t, uint64(42), blockNumber)
+			case <-time.After(time.Second):
+				t.Fatal("finalization was never scheduled")
+			}
+
+			cancel()
+			assert.NoError(t, suite.sut.Listen(ctx))
+		})
 	})
 
 	t.Run("Given enqueuing the event fails", func(t *testing.T) {
@@ -181,6 +222,7 @@ func TestWhenListeningToMintProposalRemovedEvents(t *testing.T) {
 				RecordSubscriptionClosed(gomock.Any(), "MintProposalRemoved", testChainId).
 				Do(func(context.Context, string, uint64) { close(closed) })
 
+			suite.blockFinalizer.EXPECT().ScheduleFinalization(gomock.Any()).AnyTimes()
 			suite.blockEventsQueue.EXPECT().
 				AddAgentCollectionV1MintProposalRemovedEvents(gomock.Any(), uint64(43), gomock.Len(1)).
 				Return(assert.AnError)

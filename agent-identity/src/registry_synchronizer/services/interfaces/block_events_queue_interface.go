@@ -79,6 +79,5 @@ type BlockEventsQueueInterface interface {
 	IsDequeuedUpTo(blockNumber uint64) bool
 
 	// RaiseDequeueCeiling lets blocks up to blockNumber be dequeued; a new queue lets none.
-	RaiseDequeueCeiling(blockNumber uint64)
-	ClearDequeueCeiling()
+	RaiseDequeueCeiling(ctx context.Context, blockNumber uint64)
 }

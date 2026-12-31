@@ -50,7 +50,7 @@ func TestWhenCheckingForQueuedBlocks(t *testing.T) {
 		})
 	})
 
-	t.Run("Given the block is queued but not finalized yet", func(t *testing.T) {
+	t.Run("Given the block is queued", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should report the block as not dequeued", func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestWhenCheckingForQueuedBlocks(t *testing.T) {
 		})
 	})
 
-	t.Run("Given an earlier block is queued but not finalized yet", func(t *testing.T) {
+	t.Run("Given an earlier block is queued", func(t *testing.T) {
 		t.Parallel()
 
 		t.Run("Should report the block as not dequeued", func(t *testing.T) {
@@ -81,7 +81,7 @@ func TestWhenCheckingForQueuedBlocks(t *testing.T) {
 			t.Parallel()
 			suite := WhenCheckingForQueuedBlocksBeforeEach(t)
 			suite.addBlock(t, 10)
-			waitForFinalization()
+			suite.sut.RaiseDequeueCeiling(context.Background(), 10)
 			_, item := suite.sut.Dequeue(context.Background())
 			assert.NotNil(t, item)
 
